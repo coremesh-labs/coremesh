@@ -218,5 +218,7 @@
   "core.markdown.hint": "Markdown：**粗体**、*斜体*、++下划线++、~~删除线~~、# 标题、- 列表、1. 编号、> 引用、--- 分隔线、[文本](https://…)、| 表格 |；空行 = 新段落；@ = 文本模块",
   "core.snippet.failed": "无法插入文本模块：%s",
   "core.snippet.none": "没有文本模块——设置 → 文本模块 → “创建示例”",
-  "core.bulk.form_title": "%s – %s（%d 行）"
+  "core.bulk.form_title": "%s – %s（%d 行）",
+  "core.nav.settings": "设置",
+  "core.nav.positions": "明细行"
 }

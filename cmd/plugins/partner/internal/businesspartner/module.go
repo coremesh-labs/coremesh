@@ -65,6 +65,8 @@ func (m *Module) Descriptor() module.Descriptor {
 // delete gibt es je nach Lebenszyklus expire (Zeitscheibe) oder deactivate
 // (Status-Flag); Entitäten ohne beides (immutable) haben keine Ende-Action.
 func (m *Module) RegisterRoutes(r *module.Router) {
+	// Navigation (seit 2026-12): Positionen (Unter-Tabellen) unten, nicht als Einstieg
+	r.Menu(metamodel.MenuPosition, "PartnerRole", "PartnerCompanyCode", "PartnerAddressData", "PartnerAddress", "PartnerContact", "PartnerBankDetail", "PartnerRelation")
 	m.set.Register(r, "Partnerdaten")
 	// RFC-artig, ohne Oberfläche: Verweise auf alte Partner-GUIDs auflösen
 	r.Object(serviceObject).Handle(actionResolve, m.resolve)

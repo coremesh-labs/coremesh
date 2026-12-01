@@ -37,6 +37,7 @@ type ModuleObjectInfo struct {
 	Available  bool   `json:"available"`
 	TitleKey   string `json:"title_key,omitempty"`
 	SectionKey string `json:"section_key,omitempty"`
+	Menu       string `json:"menu,omitempty"` // Bereich der Navigation (metamodel.ModuleObject.Menu)
 }
 
 // moduleOwner sucht das Plugin, das das Modul name in diesem Lauf
@@ -87,7 +88,7 @@ func (p *Plugin) listModules(includeUnavailable bool) []ModuleInfo {
 			for _, o := range md.Objects {
 				t := titles[o.Object]
 				oi := ModuleObjectInfo{Object: o.Object, Title: t[0], Icon: t[1], Section: o.Section, Available: available[o.Object],
-					TitleKey: t[2], SectionKey: o.SectionKey}
+					TitleKey: t[2], SectionKey: o.SectionKey, Menu: o.Menu}
 				mi.Available = mi.Available || oi.Available
 				mi.Objects = append(mi.Objects, oi)
 			}

@@ -218,5 +218,7 @@
   "core.markdown.hint": "Markdown: **bold**, *italic*, ++underline++, ~~strikethrough~~, # heading, - bullets, 1. list, > quote, --- rule, [text](https://…), | table |; blank line = new paragraph; @ = text snippet",
   "core.snippet.failed": "Snippet could not be inserted: %s",
   "core.snippet.none": "No text snippets – Settings → Text snippets → “Create examples”",
-  "core.bulk.form_title": "%s – %s (%d rows)"
+  "core.bulk.form_title": "%s – %s (%d rows)",
+  "core.nav.settings": "Settings",
+  "core.nav.positions": "Line items"
 }

@@ -88,6 +88,8 @@ func (m *Module) Descriptor() module.Descriptor {
 }
 
 func (m *Module) RegisterRoutes(r *module.Router) {
+	// Navigation (seit 2026-12): Positionen (Unter-Tabellen) unten, nicht als Einstieg
+	r.Menu(metamodel.MenuPosition, "AiRequestObject")
 	m.set.Register(r, "KI")
 	r.Object(serviceObject).
 		Handle("run", m.runAction).

@@ -1,6 +1,7 @@
 package module
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"regexp"
@@ -33,6 +34,21 @@ type Router struct {
 	dashboard *metamodel.DashboardRef
 	errs      *[]error
 	owners    map[string]string // Object -> Modul (über alle Module eines Plugins)
+	menus     map[string]string // Object -> Bereich der Navigation (Router.Menu)
+}
+
+// Menu ordnet Objects des Moduls einem Bereich der Navigation zu – metamodel.MenuPosition
+// (Positionen: Unter-Tabellen wie Rechnungspositionen, unten im Menü) bzw.
+// metamodel.MenuSettings (bei den Einstellungen, ohne die Rechte von Customizing).
+// Eine Zeile je Plugin hält die Zuordnung an einer Stelle; Objects dürfen später
+// registriert werden (z. B. über crud.Set.Register).
+func (r *Router) Menu(area string, objects ...string) {
+	if r.menus == nil {
+		r.menus = map[string]string{}
+	}
+	for _, o := range objects {
+		r.menus[o] = area
+	}
 }
 
 // ObjectRoutes sind die Actions eines Objects.
@@ -40,7 +56,8 @@ type ObjectRoutes struct {
 	r        *Router
 	name     string
 	section  string
-	custom   bool // Einstellung (ModuleDefinition.Customizing)
+	custom   bool   // Einstellung (ModuleDefinition.Customizing)
+	menu     string // Bereich der Navigation (ModuleObject.Menu)
 	def      *metamodel.ObjectDefinition
 	actions  []string
 	handlers map[string]HandlerFunc
@@ -80,6 +97,13 @@ func (r *Router) Object(name string) *ObjectRoutes {
 // Section ordnet das Object in der Navigation des Moduls einer Gruppe zu.
 func (o *ObjectRoutes) Section(title string) *ObjectRoutes {
 	o.section = title
+	return o
+}
+
+// Menu ordnet das Object einem Bereich der Navigation zu (metamodel.MenuPosition:
+// Positionen, metamodel.MenuSettings: Einstellungen ohne Customizing-Rechte).
+func (o *ObjectRoutes) Menu(area string) *ObjectRoutes {
+	o.menu = area
 	return o
 }
 
@@ -160,6 +184,11 @@ func (r *Router) Dashboard(object, action string) {
 
 // check prüft das Ergebnis von RegisterRoutes.
 func (r *Router) check() {
+	for name, area := range r.menus {
+		if !slices.ContainsFunc(r.objects, func(o *ObjectRoutes) bool { return o.name == name }) {
+			r.fail("Menü %s: Object %s gehört nicht zum Modul", area, name)
+		}
+	}
 	if len(r.objects) == 0 {
 		r.fail("registriert keine Objects")
 	}
@@ -196,7 +225,7 @@ func (r *Router) definition(d Descriptor) metamodel.ModuleDefinition {
 	md := metamodel.ModuleDefinition{Name: d.Name, Title: d.Title, Icon: d.Icon, Description: d.Description}
 	for _, o := range r.objects {
 		if o.def != nil {
-			md.Objects = append(md.Objects, metamodel.ModuleObject{Object: o.name, Section: o.section})
+			md.Objects = append(md.Objects, metamodel.ModuleObject{Object: o.name, Section: o.section, Menu: cmp.Or(o.menu, r.menus[o.name])})
 		} else {
 			md.Services = append(md.Services, o.name) // ohne Metamodell: nur JSON-API
 		}

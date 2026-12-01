@@ -106,6 +106,7 @@ type Entity struct {
 	Object, Title, Icon, Table string
 	Section                    string   // Gruppe in der Modul-Navigation
 	Customizing                bool     // Einstellung: Sachbearbeiter lesen, Fachverantwortliche ändern (ModuleDefinition.Customizing)
+	Menu                       string   // Bereich der Navigation: metamodel.MenuPosition (Positionen) bzw. MenuSettings
 	Keys                       []string // Primärschlüssel; bei TimeSlice endet er mit valid_from
 	Surrogate                  bool     // Keys[0] = generierte id
 	TimeSlice                  bool     // valid_from/valid_to (Lebenszyklus timeslice)
