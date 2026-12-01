@@ -223,6 +223,28 @@
         if (u) { e.detail.path = u; b.setAttribute("hx-push-url", u); }
       } catch (x) {}
     });
+    // Seit 0.69.1: Ein Abschnitt (Relation) merkt sich die zuletzt geladene Adresse mit
+    // Filtern; lädt er nach einer Aktion neu (coremesh-section-changed, coremesh-changed),
+    // nimmt er diese statt der Grundadresse – Filter wie „Nur offene“ bleiben, und die
+    // Seite bleibt an ihrer Stelle (vorher sprang sie, weil die ganze Liste kam).
+    document.addEventListener("htmx:afterRequest", function (e) {
+      var t = e.detail.target, x = e.detail.xhr;
+      if (!t || !t.classList || !t.classList.contains("relation") || !e.detail.successful || !x || !x.responseURL) return;
+      try { var u = new URL(x.responseURL); t.dataset.current = u.pathname + u.search; } catch (y) {}
+    });
+    var coremeshRelScroll = null;
+    document.addEventListener("htmx:configRequest", function (e) {
+      var r = e.detail.elt;
+      if (!r || !r.classList || !r.classList.contains("relation") || !r.dataset.current) return;
+      e.detail.path = r.dataset.current; // eigenes Neuladen: mit den aktuellen Filtern
+      coremeshRelScroll = { el: r, y: window.scrollY };
+    });
+    document.addEventListener("htmx:afterSettle", function (e) {
+      var s = coremeshRelScroll;
+      if (!s || e.detail.target !== s.el) return;
+      coremeshRelScroll = null;
+      window.scrollTo(0, s.y);
+    });
     // Seit 0.55.0: Sammelaktionen – Zeilen ankreuzen (Umschalt-Klick: Bereich), Leiste mit
     // Anzahl und Aktionen; „alle“ im Tabellenkopf kreuzt die sichtbaren Zeilen an.
     var coremeshBulkLast = null;
