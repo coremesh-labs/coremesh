@@ -59,8 +59,8 @@ plugins:
 	cd cmd/plugins/partner && go build -o ../../../$(BIN_DIR)/plugins/pa/partner-0.19.0-$(GOOS)-$(GOARCH)$(EXT) .
 	cd cmd/plugins/tag && go build -o ../../../$(BIN_DIR)/plugins/ta/tag-0.5.7-$(GOOS)-$(GOARCH)$(EXT) .
 	cd cmd/plugins/document && go build -o ../../../$(BIN_DIR)/plugins/do/document-0.3.0-$(GOOS)-$(GOARCH)$(EXT) .
-	cd cmd/plugins/ai && go build -o ../../../$(BIN_DIR)/plugins/ai/ai-0.7.0-$(GOOS)-$(GOARCH)$(EXT) .
-	cd cmd/plugins/script && go build -o ../../../$(BIN_DIR)/plugins/sc/script-0.2.4-$(GOOS)-$(GOARCH)$(EXT) .
+	cd cmd/plugins/ai && go build -o ../../../$(BIN_DIR)/plugins/ai/ai-0.7.1-$(GOOS)-$(GOARCH)$(EXT) .
+	cd cmd/plugins/script && go build -o ../../../$(BIN_DIR)/plugins/sc/script-0.2.5-$(GOOS)-$(GOARCH)$(EXT) .
 
 test:
 	go test ./...

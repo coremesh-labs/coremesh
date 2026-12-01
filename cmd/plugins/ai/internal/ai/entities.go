@@ -272,7 +272,7 @@ func (m *Module) logEntity() *crud.Entity {
 			{Key: "kind", Label: "Art", Type: tSel, Listable: true, ReadOnly: true, Options: requestKinds},
 			{Key: "status", Label: "Status", Type: tSel, Listable: true, ReadOnly: true, Options: logStatus},
 			{Key: "message", Label: "Meldung", Type: tText, Listable: true, ReadOnly: true},
-			{Key: "company_code", Label: "Buchungskreis", Short: "BuKr", Type: tText, ReadOnly: true},
+			{Key: "company_code", Label: "Buchungskreis", Short: "BuKr", Type: tText, ReadOnly: true, Lookup: &metamodel.Lookup{Object: "CompanyCode", ValueField: "code", LabelFields: []string{"description"}}},
 			{Key: "provider", Label: "KI-Dienst", Type: tText, ReadOnly: true},
 			{Key: "model", Label: "Modell", Type: tText, ReadOnly: true},
 			{Key: "duration_ms", Label: "Dauer (ms)", Type: tNum, Listable: true, ReadOnly: true},

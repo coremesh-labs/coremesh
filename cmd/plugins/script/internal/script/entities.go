@@ -239,7 +239,7 @@ func (m *Module) bindingEntity() *crud.Entity {
 			{Key: "event_object", Label: "Object des Events", Help: "Z. B. JournalEntry, * = alle", Short: "Object", Type: tText, Listable: true,
 				ShowIf: isEvent, RequiredIf: isEvent},
 			{Key: "event_action", Label: "Action des Events", Help: "Z. B. post, create; leer = alle", Short: "Action", Type: tText, Listable: true, ShowIf: isEvent},
-			{Key: "company_code", Label: "Buchungskreis", Help: "Leer = alle", Short: "BuKr", Type: tText, Listable: true, ShowIf: isEvent},
+			{Key: "company_code", Label: "Buchungskreis", Help: "Leer = alle", Short: "BuKr", Type: tText, Listable: true, ShowIf: isEvent, Lookup: &metamodel.Lookup{Object: "CompanyCode", ValueField: "code", LabelFields: []string{"description"}}},
 			{Key: "hook", Label: "Hook", Help: "Z. B. ledger.posting", Type: tText, Listable: true, ShowIf: isHook, RequiredIf: isHook,
 				Lookup: &metamodel.Lookup{Object: "Hook", ValueField: "name", LabelFields: []string{"description"}}},
 			{Key: "phase", Label: "Phase", Type: tSel, Listable: true, Options: phases, ShowIf: isHook, RequiredIf: isHook},
