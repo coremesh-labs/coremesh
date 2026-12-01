@@ -62,6 +62,9 @@ func (s *Set) Register(r *module.Router, defaultSection string) {
 		if e.Customizing {
 			o.Customizing()
 		}
+		if e.Menu != "" {
+			o.Menu(e.Menu)
+		}
 		o.Describe(e.Definition()).
 			Handle("list", payloadOnly(e.List)).
 			Read("list", e.ReadList).

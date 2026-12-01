@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+
+	"github.com/coremesh-labs/coremesh/pkg/sdk/metamodel"
+)
 
 func TestWorkOnly(t *testing.T) {
 	m := moduleInfo{Name: "partner", Customizing: []string{"Group"},
@@ -14,5 +19,34 @@ func TestWorkOnly(t *testing.T) {
 	}
 	if len(m.Objects) != 2 {
 		t.Fatal("Original verändert")
+	}
+}
+
+// TestNavAreas (0.70.0): Arbeit oben in den Gruppen des Moduls, darunter Einstellungen
+// (Customizing und Menu settings), zuletzt Positionen; offen, wenn das aktive Object darin liegt.
+func TestNavAreas(t *testing.T) {
+	m := moduleInfo{Name: "proc", Customizing: []string{"InvoiceType"}, Objects: []moduleObject{
+		{Object: "InvoiceType", Section: "Einstellungen"},
+		{Object: "Invoice", Section: "Beschaffung"},
+		{Object: "InvoiceItem", Section: "Beschaffung", Menu: metamodel.MenuPosition},
+		{Object: "Keyword", Section: "Einstellungen", Menu: metamodel.MenuSettings},
+		{Object: "Order", Section: "Beschaffung"},
+		{Object: "Obligo", Section: "Auswertungen"},
+	}}
+	got := navSections(m, "InvoiceItem", "Einstellungen", "Positionen")
+	var line []string
+	for _, s := range got {
+		var items []string
+		for _, it := range s.Items {
+			items = append(items, it.Object)
+		}
+		line = append(line, fmt.Sprintf("%s/%s%v open=%v", s.Area, s.Title, items, s.Open))
+	}
+	want := "[/Beschaffung[Invoice Order] open=false /Auswertungen[Obligo] open=false settings/Einstellungen[InvoiceType Keyword] open=false position/Positionen[InvoiceItem] open=true]"
+	if fmt.Sprint(line) != want {
+		t.Fatalf("Bereiche:\n %v\nerwartet\n %s", line, want)
+	}
+	if w := m.workOnly(&user{PersonaHideSettings: true}); len(w.Objects) != 4 {
+		t.Fatalf("ohne Einstellungen: %v", w.Objects)
 	}
 }

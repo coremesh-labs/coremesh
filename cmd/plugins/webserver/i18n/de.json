@@ -218,5 +218,7 @@
   "core.markdown.hint": "Markdown: **fett**, *kursiv*, ++unterstrichen++, ~~durchgestrichen~~, # Überschrift, - Aufzählung, 1. Liste, > Zitat, --- Linie, [Text](https://…), | Tabelle |; Leerzeile = neuer Absatz; @ = Textbaustein",
   "core.snippet.failed": "Baustein nicht einfügbar: %s",
   "core.snippet.none": "Keine Textbausteine – Einstellungen → Textbausteine → „Beispiele anlegen“",
-  "core.bulk.form_title": "%s – %s (%d Zeilen)"
+  "core.bulk.form_title": "%s – %s (%d Zeilen)",
+  "core.nav.settings": "Einstellungen",
+  "core.nav.positions": "Positionen"
 }

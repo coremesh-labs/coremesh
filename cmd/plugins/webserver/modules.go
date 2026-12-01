@@ -49,6 +49,19 @@ type moduleObject struct {
 	Available  bool   `json:"available"`
 	TitleKey   string `json:"title_key"`
 	SectionKey string `json:"section_key"`
+	Menu       string `json:"menu"` // Bereich der Navigation (metamodel.ModuleObject.Menu)
+}
+
+// area: Bereich eines Objects in der Navigation (seit 0.70.0) – Arbeit oben, darunter
+// Einstellungen (Customizing oder Menu settings), zuletzt Positionen (Unter-Tabellen).
+func (m moduleInfo) area(o moduleObject) string {
+	switch {
+	case o.Menu == metamodel.MenuPosition:
+		return metamodel.MenuPosition
+	case o.Menu == metamodel.MenuSettings || slices.Contains(m.Customizing, o.Object):
+		return metamodel.MenuSettings
+	}
+	return ""
 }
 
 // visibleFor behält nur Objects, die laufen und für die der Benutzer
@@ -72,7 +85,7 @@ func (m moduleInfo) workOnly(u *user) moduleInfo {
 	}
 	var objs []moduleObject
 	for _, o := range m.Objects {
-		if !slices.Contains(m.Customizing, o.Object) {
+		if m.area(o) != metamodel.MenuSettings {
 			objs = append(objs, o)
 		}
 	}
@@ -212,7 +225,15 @@ func (s *server) moduleHome(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, http.StatusOK, "module-dashboard", map[string]any{"Module": moduleFrom(r), "Dashboard": d, "Stand": d.At.Format("15:04")}, moduleFrom(r).Title, "")
 		return
 	}
-	r.SetPathValue("object", m.Objects[0].Object)
+	// Einstieg: das erste Object des Arbeitsbereichs (nicht Einstellungen oder Positionen)
+	first := m.Objects[0].Object
+	for _, o := range m.Objects {
+		if m.area(o) == "" {
+			first = o.Object
+			break
+		}
+	}
+	r.SetPathValue("object", first)
 	s.list(w, r)
 }
 
@@ -228,6 +249,10 @@ type navModule struct {
 type navSection struct {
 	Title string
 	Items []navItem
+	// Area (seit 0.70.0): "" = Arbeitsbereich mit den Gruppen des Moduls; settings bzw.
+	// position = aufklappbarer Bereich, offen, wenn das aktive Object darin liegt.
+	Area string
+	Open bool
 }
 
 func (s *server) nav(r *http.Request, activeObject string) []navModule {
@@ -236,16 +261,37 @@ func (s *server) nav(r *http.Request, activeObject string) []navModule {
 	for _, m := range s.modules(r) {
 		nm := navModule{Name: m.Name, Title: m.Title, Icon: m.Icon, Active: m.Name == active}
 		if nm.Active {
-			for _, o := range m.Objects {
-				if n := len(nm.Sections); n == 0 || nm.Sections[n-1].Title != o.Section {
-					nm.Sections = append(nm.Sections, navSection{Title: o.Section})
-				}
-				sec := &nm.Sections[len(nm.Sections)-1]
-				sec.Items = append(sec.Items, navItem{Object: o.Object, Title: o.Title, Icon: o.Icon,
-					URL: moduleURL(m.Name, o.Object), Active: o.Object == activeObject})
-			}
+			nm.Sections = navSections(m, activeObject, s.T(r, "core.nav.settings"), s.T(r, "core.nav.positions"))
 		}
 		out = append(out, nm)
+	}
+	return out
+}
+
+// navSections (seit 0.70.0): Navigation eines Moduls in drei Bereichen – Arbeit (mit den
+// Gruppen des Moduls), Einstellungen (Customizing, Menu settings), Positionen (Menu position).
+func navSections(m moduleInfo, activeObject, settingsTitle, positionsTitle string) []navSection {
+	var out []navSection
+	areas := map[string]*navSection{
+		metamodel.MenuSettings: {Title: settingsTitle, Area: metamodel.MenuSettings},
+		metamodel.MenuPosition: {Title: positionsTitle, Area: metamodel.MenuPosition},
+	}
+	for _, o := range m.Objects {
+		it := navItem{Object: o.Object, Title: o.Title, Icon: o.Icon, URL: moduleURL(m.Name, o.Object), Active: o.Object == activeObject}
+		if a := areas[m.area(o)]; a != nil {
+			a.Items = append(a.Items, it)
+			a.Open = a.Open || it.Active
+			continue
+		}
+		if n := len(out); n == 0 || out[n-1].Title != o.Section {
+			out = append(out, navSection{Title: o.Section})
+		}
+		out[len(out)-1].Items = append(out[len(out)-1].Items, it)
+	}
+	for _, k := range []string{metamodel.MenuSettings, metamodel.MenuPosition} {
+		if a := areas[k]; len(a.Items) > 0 {
+			out = append(out, *a)
+		}
 	}
 	return out
 }

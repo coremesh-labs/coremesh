@@ -113,7 +113,18 @@ type ModuleObject struct {
 	Object     string `json:"object"`
 	Section    string `json:"section,omitempty"`     // Gruppe in der Navigation, z. B. "Kataloge"
 	SectionKey string `json:"section_key,omitempty"` // Übersetzungsschlüssel der Gruppe (i18n)
+	// Menu (seit 2026-12): Bereich in der Navigation – leer = Arbeitsbereich oben
+	// (Customizing-Objects stehen bei den Einstellungen), MenuSettings = bei den
+	// Einstellungen ohne die Rechte von Customizing, MenuPosition = Positionen
+	// (Unter-Tabellen wie Rechnungspositionen) im dritten Bereich.
+	Menu string `json:"menu,omitempty"`
 }
+
+// Bereiche der Navigation (ModuleObject.Menu).
+const (
+	MenuSettings = "settings"
+	MenuPosition = "position"
+)
 
 var moduleRe = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
@@ -148,6 +159,9 @@ func (m ModuleDefinition) Validate(defined map[string]bool) error {
 			add("Modul %s: Object %s doppelt", m.Name, o.Object)
 		case !defined[o.Object]:
 			add("Modul %s: Object %s ist kein eigenes Object mit Metamodell", m.Name, o.Object)
+		}
+		if o.Menu != "" && o.Menu != MenuSettings && o.Menu != MenuPosition {
+			add("Modul %s: Object %s: menu %q unbekannt (%s, %s)", m.Name, o.Object, o.Menu, MenuSettings, MenuPosition)
 		}
 		seen[o.Object] = true
 	}

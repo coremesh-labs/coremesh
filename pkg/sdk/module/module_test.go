@@ -340,3 +340,36 @@ func TestMigrator(t *testing.T) {
 		t.Fatalf("Migrate %d-mal statt 2", m.calls)
 	}
 }
+
+// TestMenuAreas: Router.Menu ordnet Objects den Bereichen der Navigation zu – auch vor
+// ihrer Registrierung; ein fremdes Object ist ein Fehler.
+func TestMenuAreas(t *testing.T) {
+	var ev []string
+	m := simple("sales", &ev)
+	m.routes = func(r *Router) {
+		r.Menu(metamodel.MenuPosition, "InvoiceItem")
+		r.Object("Invoice").Describe(def("Invoice")).Handle("list", echo)
+		r.Object("InvoiceItem").Describe(def("InvoiceItem")).Handle("list", echo)
+		r.Object("Keyword").Menu(metamodel.MenuSettings).Describe(def("Keyword")).Handle("list", echo)
+	}
+	p := NewPlugin(Info{Name: "erp", Version: "1.0.0"}, m)
+	if err := p.Err(); err != nil {
+		t.Fatal(err)
+	}
+	resp, _ := p.Handle(context.Background(), sdk.Request{Object: sdk.ObjectCatalog, Action: sdk.ActionDescribe})
+	var got []string
+	for _, o := range resp.Payload.(metamodel.DescribeResponse).Modules[0].Objects {
+		got = append(got, o.Object+"="+o.Menu)
+	}
+	if strings.Join(got, " ") != "Invoice= InvoiceItem=position Keyword=settings" {
+		t.Fatalf("Bereiche: %v", got)
+	}
+	bad := simple("sales", &ev)
+	bad.routes = func(r *Router) {
+		r.Menu(metamodel.MenuPosition, "Fremd")
+		r.Object("Invoice").Describe(def("Invoice")).Handle("list", echo)
+	}
+	if err := NewPlugin(Info{Name: "erp", Version: "1.0.0"}, bad).Err(); err == nil || !strings.Contains(err.Error(), "Fremd") {
+		t.Fatalf("fremdes Object: %v", err)
+	}
+}

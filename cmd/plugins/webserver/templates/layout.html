@@ -41,6 +41,13 @@
       {{if .Active}}
       <div class="subnav">
         {{range .Sections}}
+        {{if .Area}}
+        {{/* Seit 0.70.0: Einstellungen und Positionen als aufklappbare Bereiche unter der Arbeit */}}
+        <details class="nav-area nav-area-{{.Area}}"{{if .Open}} open{{end}}>
+          <summary class="section">{{.Title}}</summary>
+          {{range .Items}}{{template "nav-item" .}}{{end}}
+        </details>
+        {{else}}
         {{with .Title}}<span class="section">{{.}}</span>{{end}}
         {{range .Items}}{{block "nav-item" .}}
         <a href="{{.URL}}" hx-get="{{.URL}}" hx-target="#main-content" hx-push-url="true" title="{{or .Title .Object}}"
@@ -48,6 +55,7 @@
           <span class="nav-short" aria-hidden="true">{{printf "%.2s" (or .Title .Object)}}</span><span class="nav-text">{{or .Title .Object}}</span>
         </a>
         {{end}}{{end}}
+        {{end}}
         {{end}}
       </div>
       {{end}}
