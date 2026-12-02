@@ -29,6 +29,7 @@ import (
 type dashFigure struct {
 	Label, Text, Tone, URL string
 	Count                  int64
+	First                  bool // auf den Kacheln der Personen zuerst
 }
 
 // dashTile ist eine Kachel der Übersicht eines Moduls.
@@ -250,7 +251,7 @@ func (s *server) computeDashboard(job dashJob) (dashboardData, bool) {
 	figures := func(fs []metamodel.DashboardFigure) []dashFigure {
 		var out []dashFigure
 		for _, f := range fs {
-			df := dashFigure{Label: tr(f.LabelKey, f.Label), Text: f.Text, Count: f.Count, URL: link(f.Object, f.Query)}
+			df := dashFigure{Label: tr(f.LabelKey, f.Label), Text: f.Text, Count: f.Count, First: f.First, URL: link(f.Object, f.Query)}
 			if f.Count != 0 {
 				df.Tone = f.Tone
 			}
@@ -327,13 +328,21 @@ func homePersonas(u *user, mods []homeModule) []homePersona {
 					if f.Count == 0 || (f.Tone != metamodel.ToneAttention && f.Tone != metamodel.ToneDanger) {
 						continue
 					}
-					if len(hp.Figures) == personaFigureMax {
-						hp.More++
-						continue
-					}
 					f.Label, f.URL = m.Title+": "+f.Label, ""
 					hp.Figures = append(hp.Figures, f)
 				}
+			}
+			slices.SortStableFunc(hp.Figures, func(a, b dashFigure) int {
+				switch {
+				case a.First == b.First:
+					return 0
+				case a.First:
+					return -1
+				}
+				return 1
+			})
+			if n := len(hp.Figures); n > personaFigureMax {
+				hp.Figures, hp.More = hp.Figures[:personaFigureMax], n-personaFigureMax
 			}
 		}
 		out = append(out, hp)
