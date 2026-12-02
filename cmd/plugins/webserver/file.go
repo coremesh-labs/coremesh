@@ -27,6 +27,9 @@ var inlineTypes = map[string]bool{
 	"image/tiff": true, "image/bmp": true, "text/plain": true,
 }
 
+// pageCSP: HTML-Seite eines Moduls (Content.Page) – auch im eigenen Fenster abgeschottet.
+const pageCSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
+
 func (s *server) fileContent(w http.ResponseWriter, r *http.Request) {
 	object, id := r.PathValue("object"), r.PathValue("id")
 	resp, err := s.call(r, object, metamodel.ContentAction, map[string]any{"id": id})
@@ -54,8 +57,12 @@ func (s *server) fileContent(w http.ResponseWriter, r *http.Request) {
 		s.serveEML(w, r, object, id, c.FileName, b)
 		return
 	}
+	// seit 0.71.0: Seite des Moduls (Content.Page), z. B. die Mail im Postausgang
+	page := c.Page && typ == "text/html" && r.URL.Query().Get("download") == ""
 	disposition := "inline"
-	if r.URL.Query().Get("download") != "" || !inlineTypes[typ] {
+	if page {
+		typ += "; charset=utf-8"
+	} else if r.URL.Query().Get("download") != "" || !inlineTypes[typ] {
 		disposition = "attachment"
 		if !inlineTypes[typ] {
 			typ = "application/octet-stream"
@@ -70,7 +77,11 @@ func (s *server) fileContent(w http.ResponseWriter, r *http.Request) {
 	// Der Viewer bettet die Datei ein (iframe): nur aus der eigenen Anwendung,
 	// sonst bleibt es bei DENY (securityHeaders).
 	h.Set("X-Frame-Options", "SAMEORIGIN")
-	h.Set("Content-Security-Policy", "frame-ancestors 'self'")
+	csp := "frame-ancestors 'self'"
+	if page { // eigener Ursprung, keine Skripte, nichts nachladen
+		csp = pageCSP
+	}
+	h.Set("Content-Security-Policy", csp)
 	h.Set("Cache-Control", "private, no-store")
 	if name := strings.TrimSpace(c.FileName); name != "" {
 		h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": name}))

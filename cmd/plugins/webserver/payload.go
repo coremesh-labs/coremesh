@@ -370,6 +370,23 @@ func (v view) Row(r record) view {
 	return v
 }
 
+// PreviewURL (seit 0.71.0): Dialog „Ansehen“ in der Übersicht (SectionDefinition.ListPreview);
+// leer = nicht angeboten bzw. am Datensatz ausgeblendet.
+func (v view) PreviewURL() string {
+	hidden := markerList(v.Record, "_hidden_sections")
+	for _, s := range v.Def.Sections {
+		if s.Viewer && s.ListPreview && !hidden[s.Key] {
+			id := businessKey(v.Record)
+			u := "/preview/" + v.Object + "/" + pathEscape(id)
+			if t := v.RecordTitle(); t != "" {
+				u += "?title=" + url.QueryEscape(t)
+			}
+			return u
+		}
+	}
+	return ""
+}
+
 type toast struct {
 	Level   string // success | warning | error
 	Message string
