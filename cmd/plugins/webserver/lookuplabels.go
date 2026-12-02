@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -51,6 +52,7 @@ func (s *server) fillLookupLabels(r *http.Request, fields []metamodel.FieldDefin
 		type want struct {
 			lk *metamodel.Lookup
 			ck string
+			q  url.Values
 		}
 		wants := make([]want, len(recs))
 		distinct := map[string]*metamodel.Lookup{}
@@ -63,8 +65,9 @@ func (s *server) fillLookupLabels(r *http.Request, fields []metamodel.FieldDefin
 			if lk.Object == "" || len(lk.LabelFields) == 0 {
 				continue
 			}
-			ck := lk.Object + "|" + lk.ValueField + "|" + v
-			wants[i] = want{lk, ck}
+			flt := recordFilters(lk, rec)
+			ck := lk.Object + "|" + lk.ValueField + "|" + v + "|" + flt.Encode()
+			wants[i] = want{lk, ck, flt}
 			distinct[ck] = lk
 		}
 		if len(distinct) > lookupLabelMax {
@@ -90,7 +93,7 @@ func (s *server) fillLookupLabels(r *http.Request, fields []metamodel.FieldDefin
 			}
 			t, ok := cache[wt.ck]
 			if !ok {
-				t = s.lookupText(r, *tgt, wt.lk, scalar(rec[f.Key]))
+				t = s.lookupText(r, *tgt, wt.lk, scalar(rec[f.Key]), wt.q)
 				cache[wt.ck] = t
 			}
 			if t == "" {
@@ -106,16 +109,51 @@ func (s *server) fillLookupLabels(r *http.Request, fields []metamodel.FieldDefin
 	}
 }
 
-// lookupText: Text eines Werts beim Ziel – get bei ValueField id, sonst list mit Filter.
-func (s *server) lookupText(r *http.Request, tgt objectCtx, lk *metamodel.Lookup, v string) string {
+// recordFilters (seit 0.71.1): Filter des Lookups aus den Feldern des Datensatzes. Ohne sie
+// wäre ein Wert, der nur innerhalb z. B. einer Sammlung eindeutig ist, mehrdeutig. Feste
+// Werte ("=…") schränken nur die Auswahl ein und gelten für vorhandene Verweise nicht.
+func recordFilters(lk *metamodel.Lookup, rec record) url.Values {
+	out := url.Values{}
+	for target, src := range lk.Filters {
+		if strings.HasPrefix(src, "=") {
+			continue
+		}
+		if v := scalar(rec[src]); v != "" {
+			out.Set(target, v)
+		}
+	}
+	return out
+}
+
+// lookupText: Text eines Werts beim Ziel – get bei ValueField id, sonst list mit den Filtern
+// aus dem Datensatz; findet sich so nichts, zählt ohne Filter nur ein eindeutiger Treffer.
+func (s *server) lookupText(r *http.Request, tgt objectCtx, lk *metamodel.Lookup, v string, filters url.Values) string {
 	var recs []record
 	if lk.ValueField == "id" {
 		if rec, err := s.fetchRecord(r, tgt, v); err == nil {
 			recs = []record{rec}
 		}
 	} else if act, err := need(tgt, metamodel.KindList); err == nil {
-		if resp, err := s.call(r, tgt.Object, act.Name, map[string]any{"query": map[string]any{lk.ValueField: v}}); err == nil {
-			recs, _ = records(resp.Payload)
+		find := func(filters url.Values) (hits []record) {
+			query := map[string]any{}
+			for k := range filters {
+				query[k] = filters.Get(k)
+			}
+			query[lk.ValueField] = v
+			if resp, err := s.call(r, tgt.Object, act.Name, map[string]any{"query": query}); err == nil {
+				all, _ := records(resp.Payload)
+				for _, rec := range all {
+					if scalar(rec[lk.ValueField]) == v {
+						hits = append(hits, rec)
+					}
+				}
+			}
+			return hits
+		}
+		if recs = find(filters); len(recs) == 0 && len(filters) > 0 {
+			if recs = find(nil); len(recs) > 1 {
+				return ""
+			}
 		}
 	}
 	for _, rec := range recs {
