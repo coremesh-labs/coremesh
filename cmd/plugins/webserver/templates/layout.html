@@ -290,7 +290,7 @@
     });
     document.addEventListener("htmx:afterSettle", function () { coremeshBulkSync(null); });
     // Mehr Aktionen als visible_actions (Einstellung) in einer Kopfleiste (.toolbar) oder Zeile
-    // (td.actions): die weiteren ins aufklappbare Menü „Weitere“. „Zurück“ zählt nicht mit.
+    // (td.actions): die weiteren ins aufklappbare Menü „Weitere“. „Zurück“ und „Ansehen“ zählen nicht mit.
     // Das Menü liegt fest über der Seite (position: fixed), damit Tabellen und Dialoge es nicht abschneiden.
     function coremeshActionMenus(root) {
       var max = parseInt(document.body.dataset.visibleActions, 10);
@@ -299,7 +299,7 @@
       Array.prototype.forEach.call(bars, function (bar) {
         if (bar.querySelector(":scope > details.more-menu")) return;
         var items = Array.prototype.filter.call(bar.children, function (el) {
-          return el.matches("a, button, form") && !el.hasAttribute("data-list-back");
+          return el.matches("a, button, form") && !el.hasAttribute("data-list-back") && !el.hasAttribute("data-preview");
         });
         if (items.length <= max) return;
         var menu = document.createElement("details"), sum = document.createElement("summary"), box = document.createElement("div");

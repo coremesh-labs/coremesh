@@ -151,6 +151,9 @@ func (h mdHost) Handle(ctx context.Context, req sdk.Request) (sdk.Response, erro
 		case "html":
 			return sdk.Response{Payload: metamodel.Content{Content: base64.StdEncoding.EncodeToString([]byte("<script>alert(1)</script>")),
 				ContentType: "text/html", FileName: "x.html"}}, nil
+		case "page":
+			return sdk.Response{Payload: metamodel.Content{Content: base64.StdEncoding.EncodeToString([]byte("<p>Mail</p>")),
+				ContentType: "text/html", FileName: "x.html", Page: true}}, nil
 		}
 		return sdk.Response{}, fmt.Errorf("%w: Dokument", sdk.ErrNotFound)
 	case "Customer.get":

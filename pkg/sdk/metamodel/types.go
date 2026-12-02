@@ -189,6 +189,9 @@ type SectionDefinition struct {
 	// Text) – der WebServer holt ihn über die Action ContentAction des Objects
 	// (GET /file/{object}/{id}, fester Link).
 	Viewer bool `json:"viewer,omitempty"`
+	// ListPreview (seit 0.71.0 webserver, nur mit Viewer): auch die Übersicht bietet je
+	// Zeile „Ansehen“ – der Inhalt im Dialog, ohne die Detailansicht zu öffnen.
+	ListPreview bool `json:"list_preview,omitempty"`
 	// Action: Abschnitt mit dem Formular einer eigenen Aktion des Datensatzes
 	// (Name, Record: true), eingebettet statt im Dialog – z. B. der nächste
 	// Schritt eines Workflows. Nach dem Absenden lädt die Detailansicht neu
@@ -209,6 +212,10 @@ type Content struct {
 	Content     string `json:"content"`      // Base64 (Standardkodierung)
 	ContentType string `json:"content_type"` // z. B. application/pdf
 	FileName    string `json:"file_name"`
+	// Page (seit 0.71.0 webserver): vom Modul erzeugte HTML-Seite (text/html), die der
+	// Viewer zeigen darf – abgeschottet, ohne Skripte und ohne externe Inhalte. Ohne
+	// Page gibt es HTML nur als Download.
+	Page bool `json:"page,omitempty"`
 }
 
 // Relation verbindet ein Object (Master) mit Datensätzen eines Unter-Objects

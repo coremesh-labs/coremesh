@@ -161,6 +161,9 @@ func (d ObjectDefinition) Validate() error {
 		if kinds != 1 {
 			add("%s: genau eines von fields, relation, tags, documents, texts, viewer und action angeben", where)
 		}
+		if s.ListPreview && !s.Viewer {
+			add("%s: list_preview nur mit viewer", where)
+		}
 		if s.Action != "" {
 			ok := false
 			for _, a := range d.Actions {

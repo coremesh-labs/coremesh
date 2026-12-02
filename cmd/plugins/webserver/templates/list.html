@@ -103,6 +103,7 @@
   <td class="actions" hx-get="{{$.URL}}/{{pathEscape $.ID}}?view=row" hx-trigger="coremesh-row-changed[detail.id=='{{domID .ID}}'] from:body"
       hx-target="closest tr" hx-swap="outerHTML" hx-disinherit="*">{{block "row-actions" .}}
     {{/* „Anzeigen“ entfällt: die Zeile öffnet den Datensatz (seit 0.36.0) */}}
+    {{with .PreviewURL}}<a class="link" data-preview href="{{.}}" hx-get="{{.}}" hx-target="#modal">{{t "core.viewer.preview"}}</a>{{end}}
     {{if not (locked $.Record)}}{{with .Has.update}}
     <a href="{{$.URL}}/{{pathEscape $.ID}}/edit" hx-get="{{$.URL}}/{{pathEscape $.ID}}/edit?view=row"
        hx-target="#modal">{{.Label}}</a>

@@ -258,3 +258,32 @@ func TestPreviewDialog(t *testing.T) {
 	b = do(s, "GET", "/m/crm/Customer/c1/rel/contacts", nil, true).Body.String()
 	mustContain(t, b, `hx-get="/preview/CustomerContact/`, "open-row")
 }
+
+// TestListPreview (0.71.0): Übersicht mit „Ansehen“ nur mit ListPreview.
+func TestListPreview(t *testing.T) {
+	withDef(t, "Customer", func(d *metamodel.ObjectDefinition) {
+		d.Sections = append(slices.Clone(d.Sections), metamodel.SectionDefinition{Key: "ansicht", Title: "Ansicht", Viewer: true})
+	})
+	s, _ := newMDServer(t)
+	mustNotContain(t, do(s, "GET", "/m/crm/Customer/c1?view=row", nil, true).Body.String(), "/preview/Customer/")
+	withDef(t, "Customer", func(d *metamodel.ObjectDefinition) {
+		d.Sections = slices.Clone(d.Sections)
+		d.Sections[len(d.Sections)-1].ListPreview = true
+	})
+	s, _ = newMDServer(t)
+	mustContain(t, do(s, "GET", "/m/crm/Customer/c1?view=row", nil, true).Body.String(), `hx-get="/preview/Customer/c1`, "data-preview")
+}
+
+// TestPageContent (0.71.0): HTML mit Page abgeschottet angezeigt, als Download wie bisher.
+func TestPageContent(t *testing.T) {
+	s, _ := newMDServer(t)
+	w := do(s, "GET", "/file/Customer/page", nil, false)
+	if ct, csp := w.Header().Get("Content-Type"), w.Header().Get("Content-Security-Policy"); ct != "text/html; charset=utf-8" ||
+		!strings.HasPrefix(csp, "sandbox; default-src 'none'") || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "inline") {
+		t.Fatalf("Seite: %v", w.Header())
+	}
+	w = do(s, "GET", "/file/Customer/page?download=1", nil, false)
+	if w.Header().Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") {
+		t.Fatalf("Download: %v", w.Header())
+	}
+}
