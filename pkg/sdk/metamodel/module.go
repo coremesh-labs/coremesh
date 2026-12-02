@@ -74,6 +74,9 @@ type DashboardFigure struct {
 	Tone     string            `json:"tone,omitempty"`
 	Object   string            `json:"object,omitempty"`
 	Query    map[string]string `json:"query,omitempty"`
+	// First (seit WebServer 0.72.0): steht auf den Kacheln der Personen vor den Zahlen der
+	// anderen Module, z. B. neue Eingänge.
+	First bool `json:"first,omitempty"`
 }
 
 // CommandDefinition ist ein Konsolenbefehl eines Moduls.

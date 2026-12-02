@@ -91,6 +91,15 @@ func TestHomePersonas(t *testing.T) {
 	if len(got[1].Figures) != 0 || got[1].Active {
 		t.Fatalf("Person ohne Module im Menü: %+v", got[1])
 	}
+	// First: vor den Zahlen der anderen Module, auch wenn die Kachel voll ist
+	full := homeModule{moduleInfo: moduleInfo{Name: "bank", Title: "Bank"}}
+	for range personaFigureMax {
+		full.Summary = append(full.Summary, dashFigure{Label: "x", Count: 1, Tone: "danger"})
+	}
+	news := homeModule{moduleInfo: moduleInfo{Name: "mail", Title: "Posteingang"}, Summary: []dashFigure{{Label: "neu", Count: 1, Tone: "attention", First: true}}}
+	if p := homePersonas(u, []homeModule{full, news})[0]; len(p.Figures) != personaFigureMax || p.Figures[0].Label != "Posteingang: neu" || p.More != 1 {
+		t.Fatalf("First: %+v", p)
+	}
 	u.PersonaID = "p1"
 	if got = homePersonas(u, mods); !got[0].Active || len(got[0].Figures) != 0 {
 		t.Fatalf("gewählte Person: %+v", got)
