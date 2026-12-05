@@ -427,7 +427,22 @@ func update(src *source, in *installation, want string, progress func(string)) e
 		return err
 	}
 	if m.Release == cur {
-		return fmt.Errorf("die Installation ist schon auf Stand %s", cur)
+		// Konfiguration nachträglich auf die Ausprägung einstellen (Stände, die ein
+		// älteres Werkzeug eingerichtet hat); bei einer Änderung neu starten.
+		dropped, err := in.packageConfigs(m, st.Package)
+		if err != nil {
+			return err
+		}
+		if len(dropped) == 0 {
+			return fmt.Errorf("die Installation ist schon auf Stand %s", cur)
+		}
+		progress(fmt.Sprintf("Ausprägung %s: ohne %s – starte neu", st.Package, joinNames(dropped)))
+		if in.running() {
+			if err := in.stop(); err != nil {
+				return err
+			}
+		}
+		return in.start()
 	}
 	if err := in.prepare(src, ix, m, p, progress); err != nil {
 		return err
