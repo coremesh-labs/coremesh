@@ -27,6 +27,30 @@ Vorgaben beim ersten Start aus `configs/02-backup-plugin.yaml`, danach gilt die 
 Gelöscht werden nur eigene, erfolgreiche Snapshots aus dem Protokoll; **der jüngste
 bleibt immer**, auch nach langer Pause. Fremde Dateien im Verzeichnis bleiben unberührt.
 
+## Schlüssel sichern (seit 0.3.0)
+
+Module verschlüsseln Passwörter und Zugangsdaten (Postfächer, Sichten, Webportale der
+Verträge) mit Hauptschlüsseln in Dateien **außerhalb** der Datenbank, Standard
+`data/keys/*.key`. Ohne diese Dateien sind die verschlüsselten Werte einer
+Datenbanksicherung nicht lesbar. Lägen sie neben den Snapshots, wäre die Trennung von
+Schlüssel und Daten aufgehoben – darum ein eigenes Ziel:
+
+| Feld | Bedeutung |
+|---|---|
+| Schlüsselverzeichnis | Quelle; jede Datei darin wird gesichert (Vorgabe `data/keys`) |
+| Ziel für die Schlüssel | eigenes Verzeichnis, **nicht** im Verzeichnis der Snapshots (wird abgelehnt) – z. B. anderes Laufwerk, anderer Sync-Ordner, USB-Stick. Leer = keine Schlüsselsicherung |
+
+- Gesichert wird beim Eintragen des Ziels, jede Minute (Zeitgeber, auch wenn kein Snapshot
+  fällig ist – ein neuer Schlüssel ist so gleich gesichert), bei jedem Snapshot und mit
+  **Schlüssel jetzt sichern**. Kopiert wird nur, was im Ziel fehlt oder abweicht (Rechte 0600).
+- Eine abweichende Datei im Ziel wird nie überschrieben, sondern als
+  `<name>.<JJJJMMTT-HHMMSS>.alt` beiseitegelegt.
+- Das Dashboard (Kachel Datensicherung) warnt rot mit **Schlüssel ungesichert**, solange
+  eine Schlüsseldatei nicht im Ziel liegt – auch, wenn kein Ziel eingetragen ist – und mit
+  **Sicherung fehlgeschlagen** nach einem misslungenen Snapshot.
+- **Wiederherstellen:** Server stoppen, Datenbank einsetzen (siehe oben), die Dateien aus dem
+  Ziel ins Schlüsselverzeichnis kopieren (Rechte 0600), Server starten.
+
 ## Datenbank verdichten (seit 0.2.0)
 
 SQLite gibt Platz gelöschter Daten (z. B. abgelaufene Druckaufträge) nicht an die Platte

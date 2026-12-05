@@ -313,3 +313,60 @@ func TestCompact(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestKeys (0.3.0): Schlüssel ins eigene Ziel – nicht neben die Snapshots, nur Fehlendes
+// bzw. Geändertes, Abweichendes im Ziel beiseitegelegt, Warnung am Dashboard.
+func TestKeys(t *testing.T) {
+	base := t.TempDir()
+	src, snaps, target := filepath.Join(base, "keys"), filepath.Join(base, "snaps"), filepath.Join(base, "extern", "keys")
+	if err := os.MkdirAll(src, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(src, "mail-master.key"), []byte("A\n"), 0o600)
+	p := setup(t, map[string]any{"directory": snaps, "keys_source": src})
+	status := func() []metamodel.DashboardFigure {
+		return must(t, p, "BackupSetting", "status", nil).Payload.(metamodel.DashboardResponse).Summary
+	}
+	if s := status(); len(s) != 1 || s[0].Count != 1 || s[0].Tone != metamodel.ToneDanger {
+		t.Fatalf("ohne Ziel: %v", s)
+	}
+	if _, err := p.Handle(testCtx, sdk.Request{Object: "BackupSetting", Action: "update",
+		Payload: map[string]any{"id": "main", "data": map[string]any{"keys_directory": filepath.Join(snaps, "keys")}}}); err == nil {
+		t.Fatal("Ziel im Verzeichnis der Snapshots angenommen")
+	}
+	rec := must(t, p, "BackupSetting", "update", map[string]any{"id": "main", "data": map[string]any{"keys_directory": target}}).Payload.(map[string]any)
+	if b, err := os.ReadFile(filepath.Join(target, "mail-master.key")); err != nil || string(b) != "A\n" {
+		t.Fatalf("nicht gesichert: %q %v", b, err)
+	}
+	if fi, _ := os.Stat(filepath.Join(target, "mail-master.key")); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("Rechte: %v", fi.Mode())
+	}
+	if rec["keys_unsaved"] != "" || len(status()) != 0 {
+		t.Fatalf("nach dem Sichern: %v %v", rec, status())
+	}
+	// neuer Schlüssel: Zeitgeber sichert ihn ohne Snapshot
+	_ = os.WriteFile(filepath.Join(src, "contract-master.key"), []byte("C\n"), 0o600)
+	if len(status()) != 1 {
+		t.Fatal("neuer Schlüssel nicht gemeldet")
+	}
+	must(t, p, "BackupSetting", "update", map[string]any{"id": "main", "data": map[string]any{"active": false}})
+	p.due()
+	if _, err := os.Stat(filepath.Join(target, "contract-master.key")); err != nil {
+		t.Fatal("Zeitgeber hat den neuen Schlüssel nicht gesichert")
+	}
+	// abweichende Datei im Ziel: beiseitegelegt, nicht überschrieben
+	_ = os.WriteFile(filepath.Join(target, "mail-master.key"), []byte("X\n"), 0o600)
+	msg := must(t, p, "BackupSetting", "saveKeys", map[string]any{"id": "main"}).Payload.(map[string]any)["message"].(string)
+	alt, _ := filepath.Glob(filepath.Join(target, "mail-master.key.*.alt"))
+	if b, _ := os.ReadFile(filepath.Join(target, "mail-master.key")); string(b) != "A\n" || len(alt) != 1 || !strings.Contains(msg, "neu: mail-master.key") {
+		t.Fatalf("abweichend: %q %v %s", b, alt, msg)
+	}
+	// Snapshot nimmt die Schlüssel nicht mit, meldet aber die Schlüsselsicherung
+	m := must(t, p, "BackupSetting", "run", map[string]any{"id": "main"}).Payload.(map[string]any)["message"].(string)
+	if !strings.Contains(m, "2 Schlüssel gesichert") {
+		t.Fatalf("Meldung: %s", m)
+	}
+	if l, _ := filepath.Glob(filepath.Join(snaps, "*.key")); len(l) != 0 {
+		t.Fatalf("Schlüssel bei den Snapshots: %v", l)
+	}
+}

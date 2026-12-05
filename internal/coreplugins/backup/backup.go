@@ -40,7 +40,7 @@ import (
 
 const (
 	Name    = "backup"
-	Version = "0.2.2"
+	Version = "0.3.0"
 
 	settingID   = "main"
 	tick        = time.Minute
@@ -65,6 +65,9 @@ type settings struct {
 	Active        *bool  `json:"active"`
 	// PostgreSQL: Programm pg_dump (leer = pg_dump im Suchpfad)
 	PgDump string `json:"pg_dump"`
+	// Schlüssel (seit 0.3.0, keys.go): Quelle und Ziel – Vorgaben beim ersten Start
+	KeysSource    string `json:"keys_source"`
+	KeysDirectory string `json:"keys_directory"`
 }
 
 type Plugin struct {
@@ -73,6 +76,7 @@ type Plugin struct {
 	settings settings
 
 	mu     sync.Mutex // ein Snapshot zur Zeit
+	keyMu  sync.Mutex // eine Schlüsselsicherung zur Zeit
 	stop   chan struct{}
 	done   chan struct{}
 	now    func() time.Time
@@ -96,8 +100,8 @@ func (p *Plugin) Manifest(context.Context) (sdk.Manifest, error) {
 	return sdk.Manifest{
 		Name: Name, Version: Version, Description: "Datensicherung: Snapshots der Datenbank in einstellbarem Abstand",
 		Capabilities: []sdk.Capability{
-			{Object: "BackupSetting", Actions: []string{"list", "get", "update", "run", "compact"},
-				Description: "Einstellungen der Sicherung, jetzt sichern, Datenbank verdichten"},
+			{Object: "BackupSetting", Actions: []string{"list", "get", "update", "run", "compact", "saveKeys", "status"},
+				Description: "Einstellungen der Sicherung, jetzt sichern, Datenbank verdichten, Schlüssel sichern, Status (Dashboard)"},
 			{Object: "BackupSnapshot", Actions: []string{"list", "get"}, Description: "Protokoll der Snapshots"},
 			{Object: sdk.ObjectDBSchema, Actions: []string{sdk.ActionInit}},
 			{Object: sdk.ObjectCatalog, Actions: []string{sdk.ActionDescribe}},
@@ -107,7 +111,7 @@ func (p *Plugin) Manifest(context.Context) (sdk.Manifest, error) {
 
 func (p *Plugin) Configure(ctx context.Context, cfg sdk.Config) error {
 	s := settings{Database: "main", Directory: "data/snapshots", IntervalHours: 24, Keep: 14, KeepDays: 30,
-		IgnoreTables: "backup__*, webserver__sessions"}
+		IgnoreTables: "backup__*, webserver__sessions", KeysSource: defaultKeysSource}
 	if err := sdk.Decode(cfg.Settings, &s); err != nil {
 		return err
 	}
@@ -166,8 +170,23 @@ func (p *Plugin) Handle(ctx context.Context, req sdk.Request) (sdk.Response, err
 		if err != nil {
 			return sdk.Response{}, err
 		}
-		return sdk.Response{Payload: map[string]any{"id": settingID,
-			"message": fmt.Sprintf("Snapshot %s gesichert (%s)", snap.File, sizeText(snap.Size))}}, nil
+		msg := fmt.Sprintf("Snapshot %s gesichert (%s)", snap.File, sizeText(snap.Size))
+		if snap.Keys != "" {
+			msg += "; " + snap.Keys
+		}
+		return sdk.Response{Payload: map[string]any{"id": settingID, "message": msg}}, nil
+	case "BackupSetting.saveKeys":
+		st, err := p.loadSetting(ctx)
+		if err != nil {
+			return sdk.Response{}, err
+		}
+		msg, err := p.saveKeys(ctx, st)
+		if err != nil {
+			return sdk.Response{}, err
+		}
+		return sdk.Response{Payload: map[string]any{"id": settingID, "message": msg}}, nil
+	case "BackupSetting.status":
+		return p.dashboard(ctx)
 	case "BackupSetting.compact":
 		msg, err := p.compact(ctx)
 		if err != nil {
@@ -194,6 +213,10 @@ type setting struct {
 	Active        bool
 	LastRunAt     string
 	ChangeMark    string
+	KeysSource    string // Schlüsselverzeichnis (Quelle)
+	KeysDirectory string // Ziel für die Schlüssel; leer = keine Schlüsselsicherung
+	KeysSavedAt   string
+	KeysMessage   string
 }
 
 func (p *Plugin) pool() *sql.DB {
@@ -209,19 +232,24 @@ func (p *Plugin) q(query string) string {
 func (p *Plugin) loadSetting(ctx context.Context) (setting, error) {
 	var st setting
 	var active, only int
-	var last, mark sql.NullString
-	err := p.pool().QueryRowContext(ctx, p.q(`SELECT directory, interval_hours, keep_count, keep_days, only_if_changed, ignore_tables, active, last_run_at, change_mark
-		FROM backup__setting WHERE id = ?`), settingID).
-		Scan(&st.Directory, &st.IntervalHours, &st.Keep, &st.KeepDays, &only, &st.IgnoreTables, &active, &last, &mark)
+	var last, mark, ksrc, kdir, ksaved, kmsg sql.NullString
+	err := p.pool().QueryRowContext(ctx, p.q(`SELECT directory, interval_hours, keep_count, keep_days, only_if_changed, ignore_tables, active, last_run_at, change_mark,
+		keys_source, keys_directory, keys_saved_at, keys_message FROM backup__setting WHERE id = ?`), settingID).
+		Scan(&st.Directory, &st.IntervalHours, &st.Keep, &st.KeepDays, &only, &st.IgnoreTables, &active, &last, &mark, &ksrc, &kdir, &ksaved, &kmsg)
 	if errors.Is(err, sql.ErrNoRows) {
 		st = setting{Directory: p.settings.Directory, IntervalHours: p.settings.IntervalHours, Keep: p.settings.Keep, KeepDays: p.settings.KeepDays,
-			OnlyChanges: p.settings.OnlyChanges == nil || *p.settings.OnlyChanges, IgnoreTables: p.settings.IgnoreTables, Active: p.settings.Active == nil || *p.settings.Active}
-		_, err = p.pool().ExecContext(ctx, p.q(`INSERT INTO backup__setting (id, directory, interval_hours, keep_count, keep_days, only_if_changed, ignore_tables, active, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`), settingID, st.Directory, st.IntervalHours, st.Keep, st.KeepDays, boolInt(st.OnlyChanges),
-			st.IgnoreTables, boolInt(st.Active), ts(p.now()))
-		return st, err
+			OnlyChanges: p.settings.OnlyChanges == nil || *p.settings.OnlyChanges, IgnoreTables: p.settings.IgnoreTables, Active: p.settings.Active == nil || *p.settings.Active,
+			KeysSource: p.settings.KeysSource, KeysDirectory: p.settings.KeysDirectory}
+		_, err = p.pool().ExecContext(ctx, p.q(`INSERT INTO backup__setting (id, directory, interval_hours, keep_count, keep_days, only_if_changed, ignore_tables, active, updated_at,
+			keys_source, keys_directory) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`), settingID, st.Directory, st.IntervalHours, st.Keep, st.KeepDays, boolInt(st.OnlyChanges),
+			st.IgnoreTables, boolInt(st.Active), ts(p.now()), st.KeysSource, nullable(st.KeysDirectory))
+	} else {
+		st.OnlyChanges, st.Active, st.LastRunAt, st.ChangeMark = only == 1, active == 1, last.String, mark.String
+		st.KeysSource, st.KeysDirectory, st.KeysSavedAt, st.KeysMessage = ksrc.String, kdir.String, ksaved.String, kmsg.String
 	}
-	st.OnlyChanges, st.Active, st.LastRunAt, st.ChangeMark = only == 1, active == 1, last.String, mark.String
+	if st.KeysSource == "" {
+		st.KeysSource = defaultKeysSource
+	}
 	return st, err
 }
 
@@ -235,6 +263,20 @@ func (p *Plugin) settingRecord(ctx context.Context) (map[string]any, error) {
 		"keep_count": st.Keep, "keep_days": st.KeepDays, "only_if_changed": st.OnlyChanges, "ignore_tables": st.IgnoreTables, "active": st.Active, "last_run_at": localTime(st.LastRunAt), "database": p.dbKind()}
 	if st.Active {
 		rec["next_run_at"] = localTime(ts(p.nextRun(st)))
+	}
+	rec["keys_source"], rec["keys_directory"], rec["keys_message"] = st.KeysSource, st.KeysDirectory, st.KeysMessage
+	if st.KeysDirectory != "" {
+		rec["keys_directory_abs"], _ = filepath.Abs(st.KeysDirectory)
+	}
+	if st.KeysSavedAt != "" {
+		rec["keys_saved_at"] = localTime(st.KeysSavedAt)
+	}
+	if kfs, err := keyState(st); err == nil {
+		var names []string
+		for _, k := range kfs {
+			names = append(names, k.Name)
+		}
+		rec["keys_files"], rec["keys_unsaved"] = strings.Join(names, ", "), strings.Join(unsaved(kfs), ", ")
 	}
 	var file, status, msg sql.NullString
 	if err := p.pool().QueryRowContext(ctx, `SELECT file_name, status, message FROM backup__snapshot ORDER BY created_at DESC LIMIT 1`).
@@ -286,16 +328,42 @@ func (p *Plugin) update(ctx context.Context, payload any) (sdk.Response, error) 
 	if v, ok := d["active"]; ok {
 		st.Active = truthy(v)
 	}
+	if v, ok := d["keys_source"]; ok {
+		st.KeysSource = ""
+		if v != nil {
+			st.KeysSource = strings.TrimSpace(fmt.Sprint(v))
+		}
+		if st.KeysSource == "" {
+			st.KeysSource = defaultKeysSource
+		}
+	}
+	if v, ok := d["keys_directory"]; ok {
+		st.KeysDirectory = ""
+		if v != nil {
+			st.KeysDirectory = strings.TrimSpace(fmt.Sprint(v))
+		}
+	}
 	if st.Directory == "" {
 		return sdk.Response{}, fmt.Errorf("%w: Verzeichnis ist Pflicht", sdk.ErrInvalidArgument)
 	}
 	if err := os.MkdirAll(st.Directory, 0o750); err != nil {
 		return sdk.Response{}, fmt.Errorf("%w: Verzeichnis %s nicht anlegbar: %v", sdk.ErrInvalidArgument, st.Directory, err)
 	}
-	if _, err := p.pool().ExecContext(ctx, p.q(`UPDATE backup__setting SET directory = ?, interval_hours = ?, keep_count = ?, keep_days = ?,
-		only_if_changed = ?, ignore_tables = ?, active = ?, updated_at = ? WHERE id = ?`), st.Directory, st.IntervalHours, st.Keep, st.KeepDays,
-		boolInt(st.OnlyChanges), st.IgnoreTables, boolInt(st.Active), ts(p.now()), settingID); err != nil {
+	if err := checkKeysTarget(st); err != nil {
 		return sdk.Response{}, err
+	}
+	if st.KeysDirectory != "" {
+		if err := os.MkdirAll(st.KeysDirectory, 0o700); err != nil {
+			return sdk.Response{}, fmt.Errorf("%w: Ziel für die Schlüssel %s nicht anlegbar: %v", sdk.ErrInvalidArgument, st.KeysDirectory, err)
+		}
+	}
+	if _, err := p.pool().ExecContext(ctx, p.q(`UPDATE backup__setting SET directory = ?, interval_hours = ?, keep_count = ?, keep_days = ?,
+		only_if_changed = ?, ignore_tables = ?, active = ?, keys_source = ?, keys_directory = ?, updated_at = ? WHERE id = ?`), st.Directory, st.IntervalHours, st.Keep, st.KeepDays,
+		boolInt(st.OnlyChanges), st.IgnoreTables, boolInt(st.Active), st.KeysSource, nullable(st.KeysDirectory), ts(p.now()), settingID); err != nil {
+		return sdk.Response{}, err
+	}
+	if st.KeysDirectory != "" {
+		_, _ = p.saveKeys(ctx, st) // gleich sichern; Fehler stehen in keys_message
 	}
 	rec, err := p.settingRecord(ctx)
 	return sdk.Response{Payload: rec}, err
@@ -332,7 +400,13 @@ func (p *Plugin) due() {
 	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
 	defer cancel()
 	st, err := p.loadSetting(ctx)
-	if err != nil || !st.Active || p.now().Before(p.nextRun(st)) {
+	if err != nil {
+		return
+	}
+	if st.KeysDirectory != "" {
+		_, _ = p.saveKeys(ctx, st) // neue Schlüssel sofort, nicht erst mit dem nächsten Snapshot
+	}
+	if !st.Active || p.now().Before(p.nextRun(st)) {
 		return
 	}
 	if st.OnlyChanges && st.LastRunAt != "" && !p.changedSince(ctx, st) {
@@ -354,6 +428,7 @@ func (p *Plugin) log(ctx context.Context, lvl sdk.LogLevel, msg string, fields m
 type snapshotRec struct {
 	File string
 	Size int64
+	Keys string // Ergebnis der Schlüsselsicherung
 }
 
 func (p *Plugin) dbKind() string {
@@ -416,6 +491,7 @@ func (p *Plugin) snapshot(ctx context.Context, trigger, user string) (snapshotRe
 	}
 	p.log(ctx, sdk.LogInfo, "Snapshot gesichert", map[string]string{"file": abs, "bytes": strconv.FormatInt(out.Size, 10), "trigger": trigger})
 	p.prune(ctx, st)
+	out.Keys, _ = p.saveKeys(ctx, st)
 	return out, nil
 }
 
