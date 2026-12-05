@@ -61,6 +61,5 @@
   "backup.BackupSnapshot.title": "Snapshots",
   "backup.module.description": "Snapshots der Datenbank in einstellbarem Abstand (SQLite: VACUUM INTO, PostgreSQL: pg_dump)",
   "backup.module.title": "Datensicherung",
-  "backup.navigation.datensicherung": "Datensicherung",
-  "backup.navigation.protokoll": "Protokoll"
+  "backup.navigation.datensicherung": "Datensicherung"
 }

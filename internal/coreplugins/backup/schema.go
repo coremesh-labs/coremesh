@@ -208,8 +208,10 @@ var (
 		Name: "backup", Title: "Datensicherung", Icon: "icon-database",
 		Description: "Snapshots der Datenbank in einstellbarem Abstand (SQLite: VACUUM INTO, PostgreSQL: pg_dump)",
 		Objects: []metamodel.ModuleObject{
-			{Object: "BackupSetting", Section: "Datensicherung"},
-			{Object: "BackupSnapshot", Section: "Protokoll"},
+			// Die Einstellung ist der Hauptpunkt des Moduls: oben im Menü (MenuWork), Rechte
+			// weiter wie Customizing (ändern nur Fachverantwortliche).
+			{Object: "BackupSetting", Section: "Datensicherung", Menu: metamodel.MenuWork},
+			{Object: "BackupSnapshot", Section: "Datensicherung"},
 		},
 		Customizing: []string{"BackupSetting"},
 		Dashboard:   &metamodel.DashboardRef{Object: "BackupSetting", Action: "status"},

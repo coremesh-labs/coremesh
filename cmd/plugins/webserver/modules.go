@@ -56,6 +56,8 @@ type moduleObject struct {
 // Einstellungen (Customizing oder Menu settings), zuletzt Positionen (Unter-Tabellen).
 func (m moduleInfo) area(o moduleObject) string {
 	switch {
+	case o.Menu == metamodel.MenuWork: // seit 0.73.0: oben, auch wenn Customizing
+		return ""
 	case o.Menu == metamodel.MenuPosition:
 		return metamodel.MenuPosition
 	case o.Menu == metamodel.MenuSettings || slices.Contains(m.Customizing, o.Object):

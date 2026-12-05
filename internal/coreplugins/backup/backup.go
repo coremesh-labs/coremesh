@@ -40,7 +40,7 @@ import (
 
 const (
 	Name    = "backup"
-	Version = "0.3.0"
+	Version = "0.3.1"
 
 	settingID   = "main"
 	tick        = time.Minute
