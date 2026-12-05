@@ -81,6 +81,7 @@ type planItem struct {
 // plan: Bausteine des Stands und was zu tun ist.
 type plan struct {
 	Release, Current string
+	Package          string // Ausprägung (Konfiguration: packageConfigs)
 	Items            []planItem
 	Data             *DataSet
 }
@@ -117,7 +118,7 @@ func makePlan(m *Manifest, in *installation, pkg string, withData bool) (*plan, 
 	if err != nil {
 		return nil, err
 	}
-	p := &plan{Release: m.Release, Current: in.current()}
+	p := &plan{Release: m.Release, Current: in.current(), Package: pkg}
 	var old *Manifest
 	var oldPlugins map[string]string // Stände ohne Manifest: Versionen aus der Konfiguration
 	if p.Current != "" {
@@ -396,6 +397,15 @@ func (in *installation) prepare(src *source, ix *Index, m *Manifest, p *plan, pr
 	}
 	if err := os.WriteFile(in.path("releases", m.Release, "manifest.json"), b, 0o644); err != nil {
 		return err
+	}
+	if p.Package != "" {
+		dropped, err := in.packageConfigs(m, p.Package)
+		if err != nil {
+			return fmt.Errorf("Konfiguration der Ausprägung %s: %w", p.Package, err)
+		}
+		if len(dropped) > 0 {
+			progress(fmt.Sprintf("Ausprägung %s: ohne %s", p.Package, joinNames(dropped)))
+		}
 	}
 	return in.writeScripts()
 }
