@@ -62,6 +62,5 @@
   "backup.BackupSnapshot.title": "快照",
   "backup.module.description": "按可设置间隔创建数据库快照（SQLite：VACUUM INTO，PostgreSQL：pg_dump）",
   "backup.module.title": "数据备份",
-  "backup.navigation.datensicherung": "数据备份",
-  "backup.navigation.protokoll": "日志"
+  "backup.navigation.datensicherung": "数据备份"
 }

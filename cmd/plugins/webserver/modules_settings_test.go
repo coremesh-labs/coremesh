@@ -50,3 +50,19 @@ func TestNavAreas(t *testing.T) {
 		t.Fatalf("ohne Einstellungen: %v", w.Objects)
 	}
 }
+
+// TestNavWork (0.73.0): Menu work holt ein Customizing-Object nach oben (Datensicherung) –
+// auch für Personen ohne Einstellungen im Menü.
+func TestNavWork(t *testing.T) {
+	m := moduleInfo{Name: "backup", Customizing: []string{"BackupSetting"}, Objects: []moduleObject{
+		{Object: "BackupSetting", Section: "Datensicherung", Menu: metamodel.MenuWork},
+		{Object: "BackupSnapshot", Section: "Datensicherung"},
+	}}
+	got := navSections(m, "", "Einstellungen", "Positionen")
+	if len(got) != 1 || got[0].Area != "" || len(got[0].Items) != 2 || got[0].Items[0].Object != "BackupSetting" {
+		t.Fatalf("Bereiche: %+v", got)
+	}
+	if w := m.workOnly(&user{PersonaHideSettings: true}); len(w.Objects) != 2 {
+		t.Fatalf("ohne Einstellungen: %v", w.Objects)
+	}
+}
