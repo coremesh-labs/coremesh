@@ -41,7 +41,7 @@ import (
 
 const (
 	Name    = "hook"
-	Version = "0.1.1"
+	Version = "0.2.0"
 )
 
 // Source liefert die aktuell aufrufbaren Routen (dispatcher.Catalog).
@@ -57,6 +57,10 @@ type Plugin struct {
 	source   Source
 	host     sdk.Host
 	settings settings
+	// started: Beginn dieses Laufs (Configure). Ein Abo, das seither nicht erneuert
+	// wurde und dessen Callback keine Route hat, gehört zu einem Plugin, das in
+	// dieser Installation nicht läuft (z. B. nicht in der Ausprägung) – übersprungen.
+	started string
 }
 
 var (
@@ -93,6 +97,9 @@ func (p *Plugin) Configure(ctx context.Context, cfg sdk.Config) error {
 		return err
 	}
 	p.settings, p.host = s, cfg.Host
+	if p.started == "" {
+		p.started = ts()
+	}
 	return nil
 }
 
@@ -274,6 +281,11 @@ func (p *Plugin) call(ctx context.Context, payload any) (sdk.Response, error) {
 		if s.Subscriber != "" {
 			source = s.Subscriber + "/" + s.Callback
 		}
+		if p.stale(s) {
+			p.log(ctx, sdk.LogInfo, "Hook-Abo übersprungen: Plugin läuft in dieser Installation nicht",
+				map[string]string{"hook": in.Hook, "phase": in.Action, "callback": s.Callback, "last_seen": s.LastSeen})
+			continue
+		}
 		resp, err := p.invoke(ctx, s.Callback, hookapi.Request{Hook: in.Hook, Action: in.Action, Data: out.Data})
 		out.Subscribers++
 		if err != nil {
@@ -306,6 +318,13 @@ func (p *Plugin) call(ctx context.Context, payload any) (sdk.Response, error) {
 		}
 	}
 	return sdk.Response{Payload: out}, nil
+}
+
+// stale (seit 0.2.0): Abo seit dem Start dieses Laufs nicht erneuert und ohne Route –
+// das Plugin gehört nicht (mehr) zur Installation. Ein laufendes Plugin meldet seine
+// Abos bei jedem Start neu an; fällt es später aus, bleibt das Abo gültig (Fehler).
+func (p *Plugin) stale(s subRow) bool {
+	return p.source != nil && p.started != "" && s.LastSeen < p.started && p.pluginOf(s.Callback) == ""
 }
 
 // invoke ruft <callback>.onHook im Kontext der laufenden Anfrage auf.
