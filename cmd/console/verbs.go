@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -99,6 +102,7 @@ func runVerb(ctx context.Context, c consolev1.ConsoleServiceClient, o options) e
 		if err := readFileFields(def, o.params); err != nil {
 			return err
 		}
+		actionData(def, act, o.params)
 		o.object, o.action = obj, act
 		if o.verb == "read" {
 			return readStream(ctx, c, o)
@@ -324,6 +328,7 @@ type fieldDef struct {
 	Type     string `json:"type"`
 	Required bool   `json:"required"`
 	Editable bool   `json:"editable"`
+	Binary   bool   `json:"binary"` // Dateifeld mit beliebigem Inhalt: Base64
 	Lookup   *struct {
 		Object string `json:"object"`
 	} `json:"lookup"`
@@ -555,8 +560,39 @@ func fieldParams(def *defResponse) *commandDef {
 	return cd
 }
 
+// actionData: Felder einer Aktion am Datensatz (Fields der Action, z. B.
+// --file und --import_format bei BankAccount.importFile) gehören wie im Formular
+// des WebServers nach data. Steht --data schon da, bleibt alles, wie es ist.
+func actionData(def *defResponse, action string, p params) {
+	if def == nil {
+		return
+	}
+	if _, ok := p["data"]; ok {
+		return
+	}
+	for _, a := range def.Definition.Actions {
+		if a.Name != action || !a.Record || len(a.Fields) == 0 {
+			continue
+		}
+		data := map[string]any{}
+		for _, f := range a.Fields {
+			for _, k := range []string{f, f + "_name", f + "_type"} {
+				if v, ok := p[k]; ok {
+					data[k] = v
+					delete(p, k)
+				}
+			}
+		}
+		if len(data) > 0 {
+			p["data"] = data
+		}
+		return
+	}
+}
+
 // readFileFields: Datei-Felder (Typ file) wie im Formular des WebServers –
-// Inhalt als Text, Dateiname in <feld>_name.
+// Inhalt als Text, Dateiname in <feld>_name; Binary-Felder Base64-kodiert mit
+// MIME-Typ in <feld>_type (z. B. Kontoauszug in ISO-8859-1, PDF, Bild).
 func readFileFields(def *defResponse, p params) error {
 	if def == nil {
 		return nil
@@ -570,7 +606,17 @@ func readFileFields(def *defResponse, p params) error {
 		if err != nil {
 			return fmt.Errorf("--%s: %w", f.Key, err)
 		}
-		p[f.Key], p[f.Key+"_name"] = string(b), filepath.Base(name)
+		p[f.Key+"_name"] = filepath.Base(name)
+		if !f.Binary {
+			p[f.Key] = string(b)
+			continue
+		}
+		p[f.Key] = base64.StdEncoding.EncodeToString(b)
+		if t := mime.TypeByExtension(filepath.Ext(name)); t != "" {
+			p[f.Key+"_type"] = t
+		} else {
+			p[f.Key+"_type"] = http.DetectContentType(b)
+		}
 	}
 	return nil
 }

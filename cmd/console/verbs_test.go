@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -60,5 +62,47 @@ func TestFieldParams(t *testing.T) {
 		"file": "a;b\n1;2\n", "file_name": "k.csv", "other": 7.0}
 	if !reflect.DeepEqual(p, want) {
 		t.Fatalf("%v", p)
+	}
+}
+
+// TestBinaryFileField: Binary-Dateifelder gehen Base64-kodiert mit MIME-Typ –
+// ein Kontoauszug in ISO-8859-1 ist kein gültiges UTF-8 und scheiterte sonst im Protokoll.
+func TestBinaryFileField(t *testing.T) {
+	var def defResponse
+	def.Definition.Fields = []fieldDef{{Key: "file", Type: "file", Binary: true}}
+	path := filepath.Join(t.TempDir(), "auszug.csv")
+	raw := []byte("\"Ums\xe4tze\";1\n")
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p := params{"file": path}
+	if err := readFileFields(&def, p); err != nil {
+		t.Fatal(err)
+	}
+	if p["file"] != base64.StdEncoding.EncodeToString(raw) || p["file_name"] != "auszug.csv" || !strings.HasPrefix(p["file_type"].(string), "text/csv") {
+		t.Fatalf("%v", p)
+	}
+}
+
+// TestActionData: Felder einer Aktion am Datensatz gehen nach data, id bleibt oben.
+func TestActionData(t *testing.T) {
+	var def defResponse
+	def.Definition.Actions = append(def.Definition.Actions, struct {
+		Name   string   `json:"name"`
+		Kind   string   `json:"kind"`
+		Label  string   `json:"label"`
+		Fields []string `json:"fields"`
+		Record bool     `json:"record"`
+	}{Name: "importFile", Record: true, Fields: []string{"import_format", "file"}})
+	p := params{"id": "1000|GIRO", "file": "eA==", "file_name": "a.csv", "file_type": "text/csv", "import_format": "COBA"}
+	actionData(&def, "importFile", p)
+	want := params{"id": "1000|GIRO", "data": map[string]any{"file": "eA==", "file_name": "a.csv", "file_type": "text/csv", "import_format": "COBA"}}
+	if !reflect.DeepEqual(p, want) {
+		t.Fatalf("%v", p)
+	}
+	p = params{"id": "1", "data": map[string]any{"x": 1}, "file": "y"}
+	actionData(&def, "importFile", p)
+	if p["file"] != "y" {
+		t.Fatalf("data vorgegeben: %v", p)
 	}
 }
