@@ -214,7 +214,10 @@ func newObjectCtx(module, object string, d metamodel.ObjectDefinition) objectCtx
 }
 
 // withRequires entfernt Aktionen, deren benötigte Objects anderer Module
-// (ActionConfig.Requires) nicht registriert sind oder nicht laufen.
+// (ActionConfig.Requires) nicht registriert sind oder nicht laufen, und (seit
+// 0.73.1) Abschnitte mit dem Unter-Object eines anderen Moduls (Relation.Module),
+// wenn es das Object nicht gibt – etwa Zähler am Vertrag in einer Ausprägung ohne
+// techobj. Fehlt nur die Berechtigung, bleibt der Abschnitt mit seinem Hinweis.
 func (s *server) withRequires(r *http.Request, oc objectCtx) objectCtx {
 	known := map[string]bool{}
 	ok := func(object string) bool {
@@ -236,7 +239,26 @@ func (s *server) withRequires(r *http.Request, oc objectCtx) objectCtx {
 		}
 	}
 	oc.Custom = custom
+	var sections []metamodel.SectionDefinition
+	for _, sd := range oc.Def.Sections {
+		if sd.Relation != nil && sd.Relation.Module != "" && !registered(r, s, sd.Relation.Object) {
+			continue
+		}
+		sections = append(sections, sd)
+	}
+	if len(sections) != len(oc.Def.Sections) {
+		oc.Def.Sections = sections
+	}
 	return oc
+}
+
+// registered: Gibt es das Object im Katalog (gleich, ob es gerade läuft)?
+func registered(r *http.Request, s *server, object string) bool {
+	resp, err := s.call(r, sdk.ObjectCatalog, "GetDefinition", map[string]any{"object": object})
+	var def struct {
+		Definition metamodel.ObjectDefinition `json:"definition"`
+	}
+	return err == nil && sdk.Decode(resp.Payload, &def) == nil && def.Definition.Name == object
 }
 
 // visibleFor entfernt Actions, die der Benutzer nicht aufrufen darf – die

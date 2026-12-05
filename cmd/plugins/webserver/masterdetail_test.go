@@ -795,3 +795,21 @@ func TestRelationFilters(t *testing.T) {
 	mustContain(t, b, `class="list-filters relation-filters"`, `<option value="HKV" selected>`)
 	mustNotContain(t, b, `name="customer_id"`)
 }
+
+// Seit 0.73.1: Abschnitt mit dem Unter-Object eines anderen Moduls entfällt, wenn es
+// das Object nicht gibt (Ausprägung ohne das Modul) – sonst bleibt er.
+func TestSectionModuleMissing(t *testing.T) {
+	old := mdDefs["Customer"]
+	t.Cleanup(func() { mdDefs["Customer"] = old; delete(mdDefs, "Meter") })
+	mdDefs["Meter"] = metamodel.ObjectDefinition{Name: "Meter", Title: "Zähler", Actions: mdDefs["Address"].Actions,
+		Fields: []metamodel.FieldDefinition{{Key: "customer_id", Label: "Kunde", Type: metamodel.TypeText}}}
+	d := old
+	d.Sections = append(slices.Clone(old.Sections),
+		metamodel.SectionDefinition{Key: "meters", Title: "Zählerabschnitt", Relation: &metamodel.Relation{Object: "Meter", Module: "techobj", ForeignKey: "customer_id"}},
+		metamodel.SectionDefinition{Key: "plants", Title: "Anlagenabschnitt", Relation: &metamodel.Relation{Object: "Plant", Module: "techobj", ForeignKey: "customer_id"}})
+	mdDefs["Customer"] = d
+	s, _ := newMDServer(t)
+	b := do(s, "GET", "/m/crm/Customer/c1", nil, false).Body.String()
+	mustContain(t, b, "Zählerabschnitt")
+	mustNotContain(t, b, "Anlagenabschnitt")
+}
