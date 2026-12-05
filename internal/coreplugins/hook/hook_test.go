@@ -189,3 +189,22 @@ func TestHookFailureAndValidation(t *testing.T) {
 		t.Fatalf("Übersicht: %v", items)
 	}
 }
+
+// Seit 0.2.0: Abo eines Plugins, das in diesem Lauf nicht angemeldet ist und keine
+// Route hat (nicht in der Ausprägung), wird übersprungen; ein heute angemeldetes ohne
+// Route (ausgefallen) bleibt ein Fehler.
+func TestStaleSubscription(t *testing.T) {
+	p, _ := setup(t)
+	must(t, p, hookapi.Object, hookapi.ActionDefine, hookapi.Definition{Name: "ledger.posting", Description: "Buchen",
+		Phases: hookapi.AllPhases, Data: "PostRequest", Owner: "ledger"})
+	must(t, p, hookapi.Object, hookapi.ActionSubscribe, hookapi.Subscription{Hook: "ledger.posting", Phase: hookapi.PhaseCheck, Callback: "Gone"})
+	if r := call(t, p, hookapi.PhaseCheck, map[string]any{}); !r.HasErrors() {
+		t.Fatalf("heute angemeldet, ausgefallen: %+v", r)
+	}
+	if _, err := p.pool().Exec(`UPDATE hook__subscriptions SET last_seen = '2000-01-01T00:00:00Z' WHERE callback = 'Gone'`); err != nil {
+		t.Fatal(err)
+	}
+	if r := call(t, p, hookapi.PhaseCheck, map[string]any{}); r.HasErrors() || r.Subscribers != 0 {
+		t.Fatalf("nicht angemeldet: %+v", r)
+	}
+}

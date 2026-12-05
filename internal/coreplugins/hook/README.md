@@ -76,6 +76,15 @@ Ohne konfigurierten Hook-Dispatcher liefert `hook.Call` die Daten unverändert z
 | `HookSubscription.list/get` | Abos mit Status aktiv / gesperrt / nicht erreichbar |
 | `HookSubscription.lock/unlock` | Abo sperren bzw. entsperren – die Sperre bleibt über Neustarts erhalten |
 
+## Abos fehlender Plugins (seit 0.2.0)
+
+Jedes laufende Plugin meldet seine Abos bei jedem Start neu an (`last_seen`). Ein
+Abo, das seit dem Start des Hosts nicht erneuert wurde und dessen Callback keine
+Route hat, gehört zu einem Plugin, das in dieser Installation nicht läuft – etwa
+weil die Ausprägung es nicht enthält. `Call` überspringt es (Protokoll: „Hook-Abo
+übersprungen“). Fällt ein Plugin nach seiner Anmeldung aus, bleibt sein Abo ein
+Fehler (HOOK-001).
+
 ## Oberfläche
 
 **Erweiterungen → Hooks:** Hooks mit Beschreibung, Phasen, Aufbau der Daten und ihren
