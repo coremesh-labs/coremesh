@@ -214,7 +214,8 @@ func newObjectCtx(module, object string, d metamodel.ObjectDefinition) objectCtx
 }
 
 // withRequires entfernt Aktionen, deren benötigte Objects anderer Module
-// (ActionConfig.Requires) nicht registriert sind oder nicht laufen, und (seit
+// (ActionConfig.Requires) nicht registriert sind oder nicht laufen bzw. deren
+// Ausschluss-Objects (Unless, seit 0.74.0) registriert sind, und (seit
 // 0.73.1) Abschnitte mit dem Unter-Object eines anderen Moduls (Relation.Module),
 // wenn es das Object nicht gibt – etwa Zähler am Vertrag in einer Ausprägung ohne
 // techobj. Fehlt nur die Berechtigung, bleibt der Abschnitt mit seinem Hinweis.
@@ -234,7 +235,8 @@ func (s *server) withRequires(r *http.Request, oc objectCtx) objectCtx {
 	}
 	var custom []metamodel.ActionConfig
 	for _, a := range oc.Custom {
-		if !slices.ContainsFunc(a.Requires, func(o string) bool { return !ok(o) }) {
+		if !slices.ContainsFunc(a.Requires, func(o string) bool { return !ok(o) }) &&
+			!slices.ContainsFunc(a.Unless, func(o string) bool { return registered(r, s, o) }) {
 			custom = append(custom, a)
 		}
 	}

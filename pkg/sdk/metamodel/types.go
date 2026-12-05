@@ -339,6 +339,10 @@ type ActionConfig struct {
 	// keinen Sinn hat (z. B. "Building" für „Aus Immobilien aufbauen …“) – fehlt
 	// eines oder läuft sein Modul nicht, zeigt die Oberfläche die Aktion nicht.
 	Requires []string `json:"requires,omitempty"`
+	// Unless (seit 0.74.0 webserver): Objects anderer Module, mit denen die Aktion
+	// entfällt – gibt es eines davon, zeigt die Oberfläche die Aktion nicht (z. B.
+	// „Rechnung buchen …“ am Vertrag nur ohne Beschaffung "SupplierInvoice").
+	Unless []string `json:"unless,omitempty"`
 }
 
 // ActionKind sagt dem WebServer, wie er eine Aktion einbindet.
