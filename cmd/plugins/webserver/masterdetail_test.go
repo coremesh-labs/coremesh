@@ -765,12 +765,14 @@ func TestActionRequires(t *testing.T) {
 	d := orig
 	d.Actions = append(slices.Clone(orig.Actions),
 		metamodel.ActionConfig{Name: "fromAddress", Kind: metamodel.KindCustom, Label: "Aus Adressen", Record: true, Requires: []string{"Address"}},
-		metamodel.ActionConfig{Name: "fromEstate", Kind: metamodel.KindCustom, Label: "Aus Immobilien", Record: true, Requires: []string{"Building"}})
+		metamodel.ActionConfig{Name: "fromEstate", Kind: metamodel.KindCustom, Label: "Aus Immobilien", Record: true, Requires: []string{"Building"}},
+		metamodel.ActionConfig{Name: "withoutAddress", Kind: metamodel.KindCustom, Label: "Ohne Adressmodul", Record: true, Unless: []string{"Address"}},
+		metamodel.ActionConfig{Name: "withoutEstate", Kind: metamodel.KindCustom, Label: "Ohne Immobilienmodul", Record: true, Unless: []string{"Building"}})
 	mdDefs["Customer"] = d
 	s, _ := newMDServer(t)
 	b := do(s, "GET", "/m/crm/Customer/c1", nil, false).Body.String()
-	mustContain(t, b, "Aus Adressen")
-	mustNotContain(t, b, "Aus Immobilien")
+	mustContain(t, b, "Aus Adressen", "Ohne Immobilienmodul")
+	mustNotContain(t, b, "Aus Immobilien", "Ohne Adressmodul")
 }
 
 // Seit 0.58.0: Filterleiste im Abschnitt (Relation.Filters) – Werte gehen in die
