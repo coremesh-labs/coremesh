@@ -60,6 +60,23 @@ table "backup__setting" {
   column "updated_at" {
     type = text
   }
+  # Schlüssel (seit 0.3.0): Quelle (Schlüsselverzeichnis) und Ziel; Ziel leer = keine Schlüsselsicherung
+  column "keys_source" {
+    type = text
+    null = true
+  }
+  column "keys_directory" {
+    type = text
+    null = true
+  }
+  column "keys_saved_at" {
+    type = text
+    null = true
+  }
+  column "keys_message" {
+    type = text
+    null = true
+  }
   primary_key {
     columns = [column.id]
   }
@@ -139,6 +156,18 @@ var (
 			{Key: "last_status", Label: "Letztes Ergebnis", Type: metamodel.TypeSelect, Options: statusOptions, Listable: true},
 			{Key: "last_message", Label: "Letzte Meldung", Type: metamodel.TypeText},
 			{Key: "next_run_at", Label: "Nächster Snapshot", Type: metamodel.TypeText, Listable: true},
+			{Key: "keys_source", Label: "Schlüsselverzeichnis", Help: "Hauptschlüssel der Module (Passwörter, Zugangsdaten), jede Datei darin wird gesichert; " +
+				"relativ zum Arbeitsverzeichnis des Servers oder absolut", Type: metamodel.TypeText, Editable: true, Wide: true, Group: "Schlüssel"},
+			{Key: "keys_directory", Label: "Ziel für die Schlüssel", Short: "Schlüssel nach",
+				Help: "Ohne die Schlüssel sind verschlüsselte Werte aus einer Datenbanksicherung nicht lesbar. Nicht im Verzeichnis der Snapshots, " +
+					"besser an einem anderen Ort (anderes Laufwerk, anderer Sync-Ordner, USB-Stick). Leer = Schlüssel werden nicht gesichert.\n" +
+					"Wiederherstellen: Dateien zurück ins Schlüsselverzeichnis kopieren.",
+				Type: metamodel.TypeText, Listable: true, Editable: true, Wide: true, Group: "Schlüssel"},
+			{Key: "keys_directory_abs", Label: "Ziel (vollständiger Pfad)", Type: metamodel.TypeText, Group: "Schlüssel"},
+			{Key: "keys_files", Label: "Schlüsseldateien", Type: metamodel.TypeText, Group: "Schlüssel"},
+			{Key: "keys_unsaved", Label: "Nicht gesichert", Help: "Fehlen im Ziel oder weichen ab", Type: metamodel.TypeText, Group: "Schlüssel"},
+			{Key: "keys_saved_at", Label: "Schlüssel zuletzt gesichert", Type: metamodel.TypeText, Group: "Schlüssel"},
+			{Key: "keys_message", Label: "Meldung der Schlüsselsicherung", Type: metamodel.TypeText, Group: "Schlüssel"},
 		},
 		Actions: []metamodel.ActionConfig{
 			{Name: "list", Kind: metamodel.KindList, Label: "Übersicht"},
@@ -147,6 +176,7 @@ var (
 			{Name: "run", Kind: metamodel.KindCustom, Label: "Jetzt sichern", Record: true, Confirm: "Jetzt einen Snapshot der Datenbank sichern?"},
 			{Name: "compact", Kind: metamodel.KindCustom, Label: "Datenbank verdichten", Record: true,
 				Confirm: "Freien Platz der Datenbank zurückgeben? Die Datenbank ist dabei kurz gesperrt."},
+			{Name: "saveKeys", Kind: metamodel.KindCustom, Label: "Schlüssel jetzt sichern", Record: true},
 		},
 		Sections: []metamodel.SectionDefinition{
 			{Key: "snapshots", Title: "Snapshots", Relation: &metamodel.Relation{Object: "BackupSnapshot", ForeignKey: "setting_id",
@@ -182,6 +212,7 @@ var (
 			{Object: "BackupSnapshot", Section: "Protokoll"},
 		},
 		Customizing: []string{"BackupSetting"},
+		Dashboard:   &metamodel.DashboardRef{Object: "BackupSetting", Action: "status"},
 	}
 )
 

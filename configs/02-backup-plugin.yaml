@@ -18,4 +18,6 @@ plugins:
       keep_days: 30                  # Verweildauer in Tagen (0 = unbegrenzt); der jüngste bleibt immer
       keep: 14                       # höchstens so viele Snapshots (0 = beliebig viele)
       active: true
+      keys_source: data/keys         # Hauptschlüssel der Module (Passwörter, Zugangsdaten)
+      # keys_directory: /media/usb/coremesh-keys   # Ziel für die Schlüssel – NICHT neben die Snapshots; leer = keine Schlüsselsicherung (Warnung am Dashboard)
       # pg_dump: /usr/bin/pg_dump    # nur PostgreSQL; leer = pg_dump im Suchpfad
