@@ -70,11 +70,25 @@ type params map[string]any
 func (p params) String() string { return fmt.Sprint(map[string]any(p)) }
 
 // Set: Werte, die gültiges JSON sind (Zahl, true, Objekt …), werden als
-// solche übernommen, alles andere als Text.
+// solche übernommen, alles andere als Text. Seit 2026.11.05-179: --name=@datei.json
+// liest den Wert als JSON aus einer Datei – für Inhalte, die zu groß für die
+// Befehlszeile sind (z. B. ein Dokument als Base64 für DmsDocument.store).
 func (p params) Set(s string) error {
 	k, v, ok := strings.Cut(s, "=")
 	if !ok || k == "" {
 		return fmt.Errorf("erwartet key=value: %q", s)
+	}
+	if path, ok := strings.CutPrefix(v, "@"); ok && strings.EqualFold(filepath.Ext(path), ".json") {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("--%s: %v", k, err)
+		}
+		var j any
+		if err := json.Unmarshal(b, &j); err != nil {
+			return fmt.Errorf("--%s: %s: JSON erwartet: %v", k, path, err)
+		}
+		p[k] = j
+		return nil
 	}
 	var j any
 	if err := json.Unmarshal([]byte(v), &j); err == nil {

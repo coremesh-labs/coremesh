@@ -63,3 +63,21 @@ func TestReadParamFile(t *testing.T) {
 		t.Fatalf("JSON: %v %v", v, err)
 	}
 }
+
+// TestParamsFromFile: --name=@datei.json liest den Wert aus einer Datei (handle).
+func TestParamsFromFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "inhalt.json")
+	if err := os.WriteFile(path, []byte(`"V2FscHVyZ2lzbmFjaHQ="`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := params{}
+	if err := p.Set("content=@" + path); err != nil || p["content"] != "V2FscHVyZ2lzbmFjaHQ=" {
+		t.Fatalf("@datei.json: %v %v", p, err)
+	}
+	if err := p.Set("note=@Gretchen"); err != nil || p["note"] != "@Gretchen" {
+		t.Fatalf("Text mit @: %v %v", p, err)
+	}
+	if err := p.Set("content=@" + path + ".fehlt.json"); err == nil {
+		t.Fatal("fehlende Datei angenommen")
+	}
+}
