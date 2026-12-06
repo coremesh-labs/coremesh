@@ -122,6 +122,13 @@ pre.result { background: var(--bg); padding: .75rem; border-radius: var(--radius
 .result-qr { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: .75rem; }
 .result-qr figure { margin: 0; text-align: center; max-width: 16rem; }
 .result-qr .qr svg { width: 14rem; height: 14rem; display: block; margin: 0 auto; }
+.result-blocks { display: grid; gap: 1rem; margin-top: 1rem; }
+.result-block { border: 1px solid var(--border, #ddd); border-radius: .5rem; padding: .75rem 1rem; break-inside: avoid; }
+.result-block h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
+.result-block-note { margin: 0; color: var(--muted, #666); font-size: .9rem; }
+.result-block-body { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+.result-block-body .result-copy { flex: 1 1 18rem; margin-top: .25rem; }
+.result-block-body .result-qr .qr svg { width: 11rem; height: 11rem; }
 .result-qr figcaption { margin-top: .4rem; font-size: .9rem; word-break: break-word; }
 .result-table { max-height: 60vh; overflow: auto; margin-top: .75rem; }
 .result-table td { white-space: nowrap; }

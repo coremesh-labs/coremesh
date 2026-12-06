@@ -80,3 +80,20 @@ func TestCopyFieldsOf(t *testing.T) {
 		t.Fatal("ohne Felder")
 	}
 }
+
+// TestBlocksOf (0.75.0): Blöcke mit Überschrift, QR-Code und Kopierfeldern; leere entfallen.
+func TestBlocksOf(t *testing.T) {
+	got := blocksOf(map[string]any{"blocks": []any{
+		map[string]any{"title": "Marthe Schwerdtlein – 67,35 EUR", "note": "fällig 01.01.2027",
+			"qr":   []any{map[string]any{"text": "BCD\n002\n1\nSCT\n\nMarthe\nDE89370400440532013000\nEUR67.35\n\n\nBeitrag", "caption": "GiroCode"}},
+			"copy": []any{map[string]any{"label": "IBAN", "value": "DE89 3704", "copy": "DE893704"}}},
+		map[string]any{"note": "nur Hinweis"},
+		"kein Block",
+	}})
+	if len(got) != 1 || got[0].Title == "" || len(got[0].QRCodes) != 1 || len(got[0].CopyFields) != 1 || got[0].CopyFields[0].Copy != "DE893704" {
+		t.Fatalf("Blöcke: %+v", got)
+	}
+	if blocksOf(nil) != nil {
+		t.Fatal("ohne Blöcke")
+	}
+}
