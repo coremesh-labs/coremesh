@@ -70,11 +70,17 @@ type params map[string]any
 func (p params) String() string { return fmt.Sprint(map[string]any(p)) }
 
 // Set: Werte, die gültiges JSON sind (Zahl, true, Objekt …), werden als
-// solche übernommen, alles andere als Text.
+// solche übernommen, alles andere als Text. Seit 2026.11.05-179: --name=@datei.json
+// liest den Wert als JSON aus einer Datei – für Inhalte, die zu groß für die
+// Befehlszeile sind (z. B. ein Dokument als Base64 für DmsDocument.store).
 func (p params) Set(s string) error {
 	k, v, ok := strings.Cut(s, "=")
 	if !ok || k == "" {
 		return fmt.Errorf("erwartet key=value: %q", s)
+	}
+	if j, ok, err := jsonFile(k, v); ok || err != nil {
+		p[k] = j
+		return err
 	}
 	var j any
 	if err := json.Unmarshal([]byte(v), &j); err == nil {
@@ -83,6 +89,23 @@ func (p params) Set(s string) error {
 		p[k] = v
 	}
 	return nil
+}
+
+// jsonFile: Wert „@datei.json“ – JSON aus der Datei (ok = so angegeben).
+func jsonFile(name, v string) (any, bool, error) {
+	path, ok := strings.CutPrefix(v, "@")
+	if !ok || !strings.EqualFold(filepath.Ext(path), ".json") {
+		return nil, false, nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, true, fmt.Errorf("--%s: %v", name, err)
+	}
+	var j any
+	if err := json.Unmarshal(b, &j); err != nil {
+		return nil, true, fmt.Errorf("--%s: %s: JSON erwartet: %v", name, path, err)
+	}
+	return j, true, nil
 }
 
 type options struct {
