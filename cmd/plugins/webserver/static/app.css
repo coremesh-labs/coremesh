@@ -120,15 +120,18 @@ pre.result { background: var(--bg); padding: .75rem; border-radius: var(--radius
 .btn-copy { border: 1px solid var(--border, #ccc); background: var(--surface, #fff); border-radius: var(--radius, 4px); cursor: pointer; padding: .1rem .45rem; font-size: 1rem; line-height: 1.2; }
 .btn-copy.copied { border-color: var(--success, #15803d); color: var(--success, #15803d); }
 .result-qr { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: .75rem; }
-.result-qr figure { margin: 0; text-align: center; max-width: 16rem; }
-.result-qr .qr svg { width: 14rem; height: 14rem; display: block; margin: 0 auto; }
+.result-qr figure { margin: 0; text-align: center; max-width: 22rem; }
+.result-qr .qr svg { width: min(20rem, 85vw); height: min(20rem, 85vw); display: block; margin: 0 auto; cursor: zoom-in; }
+/* Antippen vergrößert den Code (seit 0.75.1) – Banking-Apps lesen große GiroCodes sicherer */
+.result-qr .qr.qr-large { position: fixed; inset: 0; z-index: 1000; background: #fff; display: flex; align-items: center; justify-content: center; }
+.result-qr .qr.qr-large svg { width: min(90vw, 90vh); height: min(90vw, 90vh); cursor: zoom-out; }
 .result-blocks { display: grid; gap: 1rem; margin-top: 1rem; }
 .result-block { border: 1px solid var(--border, #ddd); border-radius: .5rem; padding: .75rem 1rem; break-inside: avoid; }
 .result-block h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
 .result-block-note { margin: 0; color: var(--muted, #666); font-size: .9rem; }
 .result-block-body { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
 .result-block-body .result-copy { flex: 1 1 18rem; margin-top: .25rem; }
-.result-block-body .result-qr .qr svg { width: 11rem; height: 11rem; }
+.result-block-body .result-qr .qr svg { width: min(18rem, 80vw); height: min(18rem, 80vw); }
 .result-qr figcaption { margin-top: .4rem; font-size: .9rem; word-break: break-word; }
 .result-table { max-height: 60vh; overflow: auto; margin-top: .75rem; }
 .result-table td { white-space: nowrap; }
