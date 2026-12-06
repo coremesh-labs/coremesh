@@ -379,6 +379,10 @@ type view struct {
 	// CopyFields (seit 0.53.0): Werte untereinander mit Knopf „Kopieren“
 	// ({"copy": [{"label", "value", "copy"}]}; copy leer = value), z. B. eine Überweisung.
 	CopyFields []copyField
+	// Blocks (seit 0.75.0): mehrere gleichartige Ergebnisse untereinander, je Block
+	// Überschrift, Hinweis, QR-Codes und Kopierfelder nebeneinander
+	// ({"blocks": [{"title", "note", "qr": […], "copy": […]}]}) – z. B. eine Zahlungsliste.
+	Blocks []*resultBlock
 	// Report: Seite eines Berichts (Object ohne Übersicht) – Maske und Ergebnis auf einer Seite.
 	Report  bool
 	Message string
@@ -785,6 +789,43 @@ func qrCodesOf(payload any) []*qrImage {
 		out = append(out, &qrImage{SVG: template.HTML(c.SVG(4)), Caption: q.Caption, Text: q.Text})
 	}
 	return out
+}
+
+// resultBlock: ein Block im Ergebnis (Blocks).
+type resultBlock struct {
+	Title, Note string
+	QRCodes     []*qrImage
+	CopyFields  []copyField
+}
+
+// blocksOf liest {"blocks": [{"title", "note", "qr", "copy"}]} – Blöcke ohne Inhalt entfallen.
+func blocksOf(payload any) []*resultBlock {
+	m, ok := payload.(map[string]any)
+	if !ok {
+		return nil
+	}
+	l, _ := m["blocks"].([]any)
+	var out []*resultBlock
+	for _, x := range l {
+		b, ok := x.(map[string]any)
+		if !ok {
+			continue
+		}
+		rb := &resultBlock{Title: strings.TrimSpace(fmt.Sprint(orBlank(b["title"]))), Note: strings.TrimSpace(fmt.Sprint(orBlank(b["note"]))),
+			QRCodes: qrCodesOf(b), CopyFields: copyFieldsOf(b)}
+		if rb.Title == "" && len(rb.QRCodes) == 0 && len(rb.CopyFields) == 0 {
+			continue
+		}
+		out = append(out, rb)
+	}
+	return out
+}
+
+func orBlank(v any) any {
+	if v == nil {
+		return ""
+	}
+	return v
 }
 
 // copyField: Bezeichnung, angezeigter Wert und Text für die Zwischenablage.
