@@ -71,6 +71,15 @@
   {{block "footer" .}}{{end}}
   {{block "scripts" .}}
   <script>
+    // QR-Code antippen: groß auf weißem Grund, erneut antippen bzw. Esc schließt (seit 0.75.1).
+    document.addEventListener("click", function (e) {
+      var q = e.target.closest && e.target.closest(".result-qr .qr");
+      if (q) { q.classList.toggle("qr-large"); }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") { return; }
+      document.querySelectorAll(".qr.qr-large").forEach(function (q) { q.classList.remove("qr-large"); });
+    });
     // Knopf „Kopieren“ (data-copy, seit 0.53.0): Text in die Zwischenablage; ohne
     // sicheren Kontext (http im Netz) über ein verstecktes Textfeld.
     document.addEventListener("click", function (e) {
