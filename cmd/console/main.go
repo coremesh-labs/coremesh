@@ -78,17 +78,9 @@ func (p params) Set(s string) error {
 	if !ok || k == "" {
 		return fmt.Errorf("erwartet key=value: %q", s)
 	}
-	if path, ok := strings.CutPrefix(v, "@"); ok && strings.EqualFold(filepath.Ext(path), ".json") {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return fmt.Errorf("--%s: %v", k, err)
-		}
-		var j any
-		if err := json.Unmarshal(b, &j); err != nil {
-			return fmt.Errorf("--%s: %s: JSON erwartet: %v", k, path, err)
-		}
+	if j, ok, err := jsonFile(k, v); ok || err != nil {
 		p[k] = j
-		return nil
+		return err
 	}
 	var j any
 	if err := json.Unmarshal([]byte(v), &j); err == nil {
@@ -97,6 +89,23 @@ func (p params) Set(s string) error {
 		p[k] = v
 	}
 	return nil
+}
+
+// jsonFile: Wert „@datei.json“ – JSON aus der Datei (ok = so angegeben).
+func jsonFile(name, v string) (any, bool, error) {
+	path, ok := strings.CutPrefix(v, "@")
+	if !ok || !strings.EqualFold(filepath.Ext(path), ".json") {
+		return nil, false, nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, true, fmt.Errorf("--%s: %v", name, err)
+	}
+	var j any
+	if err := json.Unmarshal(b, &j); err != nil {
+		return nil, true, fmt.Errorf("--%s: %s: JSON erwartet: %v", name, path, err)
+	}
+	return j, true, nil
 }
 
 type options struct {

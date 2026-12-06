@@ -79,6 +79,10 @@ func verbArgs(args []string, p params) (pos, flags []string) {
 				value = "true"
 			}
 		}
+		if j, ok, err := jsonFile(name, value); ok && err == nil { // --name=@datei.json
+			p[name] = j
+			continue
+		}
 		p[name] = value
 	}
 	return pos, flags
