@@ -318,10 +318,18 @@ var funcs = template.FuncMap{
 	"historyCtx": func(url string, on bool, target, swap string) historyCtx {
 		return historyCtx{URL: url, On: on, Target: target, Swap: swap}
 	},
-	"sectionCtx":    func(v view, s sectionView) sectionCtx { return sectionCtx{View: v, Section: s} },
-	"relRow":        func(rv relationView, rec record) relRow { return relRow{Rel: rv, Row: rec, ID: recordID(rec)} },
+	"sectionCtx": func(v view, s sectionView) sectionCtx { return sectionCtx{View: v, Section: s} },
+	"relRow":     func(rv relationView, rec record) relRow { return relRow{Rel: rv, Row: rec, ID: recordID(rec)} },
+	// feedPreview (seit 0.76.0): erste Zeile des Texts eines Verlaufseintrags
+	"feedPreview": func(rec record, f *metamodel.FieldDefinition) string {
+		if f == nil {
+			return ""
+		}
+		return feedPreview(displayValue(rec, *f), 160)
+	},
 	"peekFor":       peekFor,
 	"locked":        locked,
+	"recordID":      recordID,
 	"recordActions": recordActions,
 	// rowBulk (seit 0.55.0): Zeile bietet eine Sammelaktion (nicht ausgeblendet).
 	"rowBulk": func(oc objectCtx, rec record) bool {

@@ -247,6 +247,19 @@ type Relation struct {
 	// ObjectDefinition.Filters), die der Abschnitt als Filterleiste zeigt – z. B.
 	// Sparte und Ableseart bei „Zählerstände mit Teilanlagen“.
 	Filters []string `json:"filters,omitempty"`
+	// Feed (seit 0.76.0 webserver): Darstellung als Verlauf statt als Tabelle – je Datensatz
+	// eine Kopfzeile (z. B. Zeitpunkt, Benutzer, Art) und darunter ein langer Text, der
+	// sich aufklappen lässt (zugeklappt die erste Zeile als Vorschau). Die Reihenfolge
+	// bestimmt die list-Action des Unter-Objects (für einen Verlauf: neueste zuerst).
+	Feed *Feed `json:"feed,omitempty"`
+}
+
+// Feed: Felder eines Abschnitts in der Darstellung als Verlauf (Relation.Feed).
+type Feed struct {
+	Head []string `json:"head"`           // Felder der Kopfzeile in dieser Reihenfolge
+	Body string   `json:"body,omitempty"` // Feld mit dem Text (aufklappbar)
+	// Open: so viele Einträge von oben sind beim Öffnen aufgeklappt (0 = alle zu).
+	Open int `json:"open,omitempty"`
 }
 
 // FieldType bestimmt Darstellung und Eingabe eines Felds.

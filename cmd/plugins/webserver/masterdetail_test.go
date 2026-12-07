@@ -815,3 +815,41 @@ func TestSectionModuleMissing(t *testing.T) {
 	mustContain(t, b, "Zählerabschnitt")
 	mustNotContain(t, b, "Anlagenabschnitt")
 }
+
+// TestRelationFeed (0.76.0): Abschnitt als Verlauf – Kopfzeile aus den genannten Feldern,
+// Text aufklappbar mit Vorschau, die obersten Open Einträge aufgeklappt, keine Tabelle.
+func TestRelationFeed(t *testing.T) {
+	old := mdDefs["Customer"]
+	t.Cleanup(func() { mdDefs["Customer"] = old })
+	d := old
+	d.Sections = slices.Clone(old.Sections)
+	for i, sec := range d.Sections {
+		if sec.Relation != nil {
+			rel := *sec.Relation
+			rel.Feed = &metamodel.Feed{Head: []string{"kind_code", "gibtsnicht"}, Body: "value", Open: 1}
+			d.Sections[i].Relation = &rel
+		}
+	}
+	mdDefs["Customer"] = d
+	s, _ := newMDServer(t)
+	b := do(s, "GET", "/m/crm/Customer/c1/rel/contacts", nil, true).Body.String()
+	mustContain(t, b,
+		`<ol class="feed">`,
+		`<details open>`,
+		`class="feed-field feed-kind_code" title="Art"`,
+		`<span class="feed-preview">info@muster.ch</span>`,
+		`<div class="feed-body multiline">info@muster.ch</div>`,
+	)
+	if strings.Contains(b, `<table class="data sub">`) || strings.Contains(b, "feed-gibtsnicht") {
+		t.Fatalf("Tabelle bzw. unbekanntes Feld im Verlauf:\n%s", b)
+	}
+}
+
+func TestFeedPreview(t *testing.T) {
+	if p := feedPreview("\n  Erste Zeile  \nzweite", 50); p != "Erste Zeile" {
+		t.Fatalf("Vorschau: %q", p)
+	}
+	if p := feedPreview("abcdefghij", 4); p != "abcd …" {
+		t.Fatalf("gekürzt: %q", p)
+	}
+}

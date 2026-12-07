@@ -38,7 +38,27 @@
   {{with .AddURL}}<a class="btn small" href="{{.}}" hx-get="{{.}}" hx-target="#modal">{{t "core.relation.add"}}</a>{{end}}
 </div>
 {{end}}
-{{if .Rows}}
+{{if and .Feed .Rows}}{{$rel := .}}
+{{/* Verlauf (seit 0.76.0, Relation.Feed): Kopfzeile, Text aufklappbar; zu = erste Zeile als Vorschau */}}
+<ol class="feed">
+  {{range $i, $row := .Rows}}{{$id := recordID $row}}
+  <li class="feed-entry{{with rowTone $row $rel.Child.Def}} tone-row-{{.}}{{end}}">
+    <details{{if lt $i $rel.Feed.Open}} open{{end}}>
+      <summary>
+        <span class="feed-head">{{range $rel.FeedHead}}<span class="feed-field feed-{{.Key}}" title="{{.Label}}">{{cell $row .}}</span>{{end}}</span>
+        <span class="feed-preview">{{feedPreview $row $rel.FeedBody}}</span>
+      </summary>
+      {{with $rel.FeedBody}}<div class="feed-body multiline">{{cell $row .}}</div>{{end}}
+      {{if not (locked $row)}}<div class="feed-actions">{{with $rel.Child.Has.update}}
+        <a class="link" href="{{$rel.Child.URL}}/{{pathEscape $id}}/edit"
+           hx-get="{{$rel.Child.URL}}/{{pathEscape $id}}/edit?view=refresh&_lock={{$rel.ForeignKey}}&section=rel-{{$rel.Section.Key}}" hx-target="#modal">{{.Label}}</a>{{end}}
+        {{range recordActions $rel.Child $row}}{{template "record-action" (recordActionAt $rel.Child.ActionURL $id . "link" (printf "section=rel-%s" $rel.Section.Key))}}{{end}}
+      </div>{{end}}
+    </details>
+  </li>
+  {{end}}
+</ol>
+{{else if .Rows}}
 <table class="data sub">
   <thead>
     <tr>{{range .Columns}}<th title="{{.Label}}"><span class="th-label">{{columnLabel .}}</span></th>{{end}}<th class="actions"><span class="sr-only">{{t "core.app.actions"}}</span></th></tr>
