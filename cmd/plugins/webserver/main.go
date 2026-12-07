@@ -20,7 +20,7 @@ import (
 
 const (
 	name    = "webserver"
-	version = "0.75.1"
+	version = "0.76.0"
 )
 
 // settings aus plugins.webserver.settings in der Host-Konfiguration.

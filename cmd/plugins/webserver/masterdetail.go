@@ -157,6 +157,10 @@ type relationView struct {
 	Filter    map[string]string
 	// Preview: Unter-Object mit Viewer-Abschnitt – je Zeile „Ansehen“ im Dialog (seit 0.60.0).
 	Preview bool
+	// Feed (seit 0.76.0): Darstellung als Verlauf – Kopfzeile aus FeedHead, Text FeedBody aufklappbar.
+	Feed     *metamodel.Feed
+	FeedHead []metamodel.FieldDefinition
+	FeedBody *metamodel.FieldDefinition
 }
 
 // GET /m/{module}/{object}/{id}/rel/{section}
@@ -252,6 +256,14 @@ func (s *server) relation(w http.ResponseWriter, r *http.Request) {
 		child.applyListDisplay(row)
 	}
 	rv.Columns = relationColumns(withoutFields(child.Def, hiddenEverywhere(rv.Rows)), rel)
+	if rel.Feed != nil {
+		rv.Feed = rel.Feed
+		rv.FeedHead, rv.FeedBody = feedFields(child.Def, rel.Feed)
+		rv.Columns = slices.Clone(rv.FeedHead)
+		if rv.FeedBody != nil {
+			rv.Columns = append(rv.Columns, *rv.FeedBody)
+		}
+	}
 	s.fillLookupLabels(r, rv.Columns, rv.Rows...)
 	for _, f := range rv.Columns {
 		if f.Lookup == nil {
@@ -275,6 +287,39 @@ func (s *server) relation(w http.ResponseWriter, r *http.Request) {
 		rv.AddURL = child.URL + "/new?" + strings.Join(q, "&") + "&_lock=" + strings.Join(keys, ",") + "&_view=refresh"
 	}
 	s.render(w, r, http.StatusOK, "relation", rv, "", "")
+}
+
+// feedFields: Felder der Kopfzeile und des Texts eines Verlaufs (Relation.Feed);
+// unbekannte Felder fallen weg.
+func feedFields(d metamodel.ObjectDefinition, fd *metamodel.Feed) ([]metamodel.FieldDefinition, *metamodel.FieldDefinition) {
+	byKey := map[string]metamodel.FieldDefinition{}
+	for _, f := range d.Fields {
+		byKey[f.Key] = f
+	}
+	var head []metamodel.FieldDefinition
+	for _, k := range fd.Head {
+		if f, ok := byKey[k]; ok {
+			head = append(head, f)
+		}
+	}
+	var body *metamodel.FieldDefinition
+	if f, ok := byKey[fd.Body]; ok {
+		body = &f
+	}
+	return head, body
+}
+
+// feedPreview: erste nicht leere Zeile des Texts, gekürzt – Vorschau eines zugeklappten Eintrags.
+func feedPreview(text string, max int) string {
+	for _, l := range strings.Split(text, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			if r := []rune(l); len(r) > max {
+				return string(r[:max]) + " …"
+			}
+			return l
+		}
+	}
+	return ""
 }
 
 // relationColumns: Columns der Relation, sonst listable Felder ohne Fremdschlüssel.
