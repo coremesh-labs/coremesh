@@ -31,6 +31,12 @@
       <button type="button" class="nav-toggle" onclick="coremeshToggleNav()" title="{{t "core.nav.toggle"}}" aria-label="{{t "core.nav.toggle"}}">☰</button>
     </div>
     {{template "persona-switch" .}}
+    {{with .Search}}{{block "search-box" .}}
+    {{/* Seit 0.77.0: Suchfeld (settings.search) – öffnet die Übersicht mit ?q= */}}
+    <form class="search-box" method="get" action="{{.}}" role="search">
+      <input type="search" name="q" placeholder="{{t "core.search.placeholder"}}" aria-label="{{t "core.search.label"}}">
+    </form>
+    {{end}}{{end}}
     {{block "sidebar" .}}
     <nav>
       {{range .Nav}}{{block "nav-module" .}}

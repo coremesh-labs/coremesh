@@ -119,6 +119,8 @@
   "core.help.show": "Show help",
   "core.persona.hint": "Work as: only the roles of this persona apply; menu and rights adapt",
   "core.persona.all": "All roles",
+  "core.search.label": "Search",
+  "core.search.placeholder": "Search …",
   "core.persona.label": "Persona",
   "core.peek.show": "Show header data",
   "core.peek.unavailable": "Preview currently unavailable.",

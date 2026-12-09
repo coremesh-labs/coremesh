@@ -251,6 +251,9 @@ dialog.end-dialog input[type=date] { max-width: 14rem; }
 .persona-switch { margin: 0 0 .8rem; font-size: .85rem; }
 .persona-switch label { display: grid; gap: .2rem; color: var(--muted); }
 .persona-switch select { font: inherit; font-size: .9rem; padding: .3rem .4rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); width: 100%; }
+.search-box { margin: 0 0 .8rem; }
+.search-box input { font: inherit; font-size: .9rem; padding: .3rem .5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); width: 100%; box-sizing: border-box; }
+.nav-collapsed .search-box { display: none; }
 .persona-switch.active select { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 html.nav-collapsed .sidebar:not(:hover) .persona-switch { display: none; }
 .key-date { display: grid; gap: .2rem; font-size: .85rem; color: var(--muted); }

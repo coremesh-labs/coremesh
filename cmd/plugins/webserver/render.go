@@ -284,6 +284,7 @@ type pageData struct {
 	// VisibleActions: Aktionen nebeneinander, die weiteren im Menü „Weitere“ (0 = kein Menü)
 	VisibleActions int
 	Theme          string // Farbschema der Installation (settings.theme)
+	Search         string // Übersicht für das Suchfeld (settings.search), leer = keins
 }
 
 // navItem ist ein Object in der Navigation des aktiven Moduls.
@@ -501,7 +502,23 @@ func linked(rec record, key, text string) template.HTML {
 // linkSchemes: erlaubte Links aus Modulen (kein javascript:, data: …).
 var linkSchemes = []string{"tel:", "mailto:", "https://", "http://"}
 
+// internalPrefixes (seit 0.77.0): Links aus Modulen auf Seiten dieser Oberfläche,
+// z. B. /open/DmsDocument/<id> aus einem Suchtreffer.
+var internalPrefixes = []string{"/open/", "/m/"}
+
+// internalLink: Pfad dieser Oberfläche mit dem Präfix – ohne Wechsel des Servers
+// ("//"), ohne Rücksprung ("..") und ohne Steuerzeichen.
+func internalLink(href, prefix string) bool {
+	return strings.HasPrefix(href, prefix) && len(href) > len(prefix) &&
+		!strings.Contains(href, "//") && !strings.Contains(href, "..") && !strings.ContainsAny(href, "\"<>\\\x00\n\r ")
+}
+
 func safeLink(href string) bool {
+	for _, p := range internalPrefixes {
+		if internalLink(href, p) {
+			return true
+		}
+	}
 	for _, s := range linkSchemes {
 		if strings.HasPrefix(href, s) && len(href) > len(s) && !strings.ContainsAny(href, "\"<>\x00\n\r") {
 			return true

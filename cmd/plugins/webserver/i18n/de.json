@@ -119,6 +119,8 @@
   "core.help.show": "Hilfe anzeigen",
   "core.persona.hint": "Arbeiten als: nur die Rollen dieser Person gelten, Menü und Rechte passen sich an",
   "core.persona.all": "Alle Rollen",
+  "core.search.label": "Suche",
+  "core.search.placeholder": "Suchen …",
   "core.persona.label": "Person",
   "core.peek.show": "Kopfdaten anzeigen",
   "core.peek.unavailable": "Vorschau zurzeit nicht verfügbar.",

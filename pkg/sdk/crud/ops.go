@@ -53,7 +53,17 @@ func (e *Entity) List(ctx context.Context, payload any) (sdk.Response, error) {
 	if len(where) > 0 {
 		sql += " WHERE " + strings.Join(where, " AND ")
 	}
-	if e.Order != "" {
+	if keys, ok := query[rankKey].([]any); ok && len(keys) > 0 {
+		// Rangfolge der Suche: Position des Schlüssels in ",k1,k2,…,"
+		var b strings.Builder
+		b.WriteString(",")
+		for _, k := range keys {
+			b.WriteString(Str(k) + ",")
+		}
+		sql += " ORDER BY instr(?, ',' || " + e.Keys[0] + " || ',')"
+		args = append(args, b.String())
+		ctx = withSearchQuery(ctx, Str(query["q"]))
+	} else if e.Order != "" {
 		sql += " ORDER BY " + e.Order
 	}
 	res, err := e.DB().Query(ctx, sql, args...)
@@ -110,7 +120,20 @@ func (e *Entity) listWhere(ctx context.Context, query map[string]any) (where []s
 			where, args = append(where, e.StatusField+" = ?"), append(args, active)
 		}
 	}
-	if q := Str(query["q"]); q != "" && len(e.Search) > 0 {
+	if q := Str(query["q"]); q != "" && e.SearchRank != nil {
+		keys, ok := query[rankKey].([]any)
+		if !ok {
+			if keys, err = e.SearchRank(ctx, q); err != nil {
+				return nil, nil, false, nil, err
+			}
+			query[rankKey] = keys
+		}
+		if len(keys) == 0 {
+			return nil, nil, true, nil, nil
+		}
+		where = append(where, e.Keys[0]+" IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(keys)), ", ")+")")
+		args = append(args, keys...)
+	} else if q := Str(query["q"]); q != "" && len(e.Search) > 0 {
 		var ors []string
 		for _, c := range e.Search {
 			ors, args = append(ors, foldSQL(c)+" LIKE ?"), append(args, "%"+foldText(q)+"%")
@@ -486,3 +509,7 @@ func foldText(s string) string {
 	}
 	return s
 }
+
+// FoldText: Text so, wie die Suche q ihn vergleicht – klein, Umlaute und ß
+// ausgeschrieben (ä → ae, ß → ss). Für eigene Suchen (SearchRank) mit demselben Verhalten.
+func FoldText(s string) string { return foldText(s) }

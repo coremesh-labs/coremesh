@@ -20,7 +20,7 @@ import (
 
 const (
 	name    = "webserver"
-	version = "0.76.0"
+	version = "0.77.0"
 )
 
 // settings aus plugins.webserver.settings in der Host-Konfiguration.
@@ -38,6 +38,9 @@ type settings struct {
 	// auseinanderzuhalten – blue (Standard), green, red, violet, orange, teal; die
 	// Farben stehen in app.css ([data-theme=…]), weitere über static_dir.
 	Theme string `json:"theme"`
+	// Search (seit 0.77.0): Übersicht, die das Suchfeld der Seitenleiste mit ?q= öffnet,
+	// z. B. /m/ftss/FtssEntry (Volltextsuche); leer = kein Suchfeld.
+	Search string `json:"search"`
 
 	// Authentifizierung
 	Database   string `json:"database"`    // Datenbank der Benutzertabellen (Standard main)
@@ -108,6 +111,9 @@ func (w *webserver) Configure(ctx context.Context, cfg sdk.Config) error {
 	}
 	if s.Theme = strings.ToLower(strings.TrimSpace(s.Theme)); s.Theme != "" && !themeRe.MatchString(s.Theme) {
 		return fmt.Errorf("%w: theme %q: Name aus Kleinbuchstaben, z. B. green", sdk.ErrInvalidArgument, s.Theme)
+	}
+	if s.Search = strings.TrimSpace(s.Search); s.Search != "" && !internalLink(s.Search, "/m/") {
+		return fmt.Errorf("%w: search %q: Pfad einer Übersicht, z. B. /m/ftss/FtssEntry", sdk.ErrInvalidArgument, s.Search)
 	}
 	if (s.TLSCert == "") != (s.TLSKey == "") {
 		return fmt.Errorf("%w: tls_cert und tls_key nur gemeinsam", sdk.ErrInvalidArgument)

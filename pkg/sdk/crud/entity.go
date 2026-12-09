@@ -122,6 +122,12 @@ type Entity struct {
 	Order        string   // ORDER BY
 	Filters      []string // erlaubte Filter in list
 	Search       []string // Spalten für den Suchparameter q (LIKE)
+	// SearchRank: eigene Suche für q statt LIKE über Search (z. B. ein Volltext-
+	// Verzeichnis). Liefert die Schlüssel (Keys[0]) der Treffer in Rangfolge; list
+	// zeigt sie in dieser Reihenfolge, Filter und Leserechte gelten weiter. Den
+	// Suchbegriff liest Decorate mit SearchQuery(ctx), z. B. für einen Textauszug.
+	// Schlüssel ohne Komma (z. B. Zahlen).
+	SearchRank func(ctx context.Context, q string) ([]any, error)
 	// FilterExpr: eigene Bedingung für einen Filter statt "feld = ?" (z. B. Kontonummer
 	// mit oder ohne Kontenplan).
 	FilterExpr map[string]func(v any) (string, []any)
@@ -427,4 +433,19 @@ func listQuery(payload any) map[string]any {
 		return map[string]any{}
 	}
 	return m
+}
+
+// rankKey: Treffer von SearchRank in der Anfrage von list (nur intern).
+const rankKey = "\x00rank"
+
+type searchQueryKey struct{}
+
+func withSearchQuery(ctx context.Context, q string) context.Context {
+	return context.WithValue(ctx, searchQueryKey{}, q)
+}
+
+// SearchQuery: Suchbegriff q der laufenden Übersicht mit SearchRank (sonst "").
+func SearchQuery(ctx context.Context) string {
+	q, _ := ctx.Value(searchQueryKey{}).(string)
+	return q
 }
