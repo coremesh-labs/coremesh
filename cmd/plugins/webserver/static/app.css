@@ -252,8 +252,11 @@ dialog.end-dialog input[type=date] { max-width: 14rem; }
 .persona-switch label { display: grid; gap: .2rem; color: var(--muted); }
 .persona-switch select { font: inherit; font-size: .9rem; padding: .3rem .4rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); width: 100%; }
 .search-box { margin: 0 0 .8rem; }
-.search-box input { font: inherit; font-size: .9rem; padding: .3rem .5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); width: 100%; box-sizing: border-box; }
-.nav-collapsed .search-box { display: none; }
+.search-box input { font: inherit; font-size: .95rem; padding: .4rem .6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); width: 100%; box-sizing: border-box; }
+/* Seit 0.77.1: beim Tippen klappt die Seitenleiste über dem Inhalt breit auf, damit der
+   Suchtext lesbar bleibt; eingeklappt erscheint das Feld beim Überfahren. */
+.sidebar:has(.search-box input:focus) { width: min(36rem, calc(100vw - 1rem)); box-shadow: 4px 0 18px rgba(0, 0, 0, .18); }
+html.nav-collapsed .sidebar:not(:hover):not(:has(.search-box input:focus)) .search-box { display: none; }
 .persona-switch.active select { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 html.nav-collapsed .sidebar:not(:hover) .persona-switch { display: none; }
 .key-date { display: grid; gap: .2rem; font-size: .85rem; color: var(--muted); }
@@ -333,7 +336,7 @@ dialog.modal form footer { position: sticky; bottom: -1.25rem; background: var(-
 @container (max-width: 34rem) { .list-filters { grid-template-columns: max-content minmax(0, 1fr); } }
 .list-filters input, .list-filters select { font: inherit; padding: .35rem .5rem; border: 1px solid var(--border);
        border-radius: var(--radius); background: var(--bg); color: var(--text); }
-.list-filters input[type=search] { min-width: 14rem; }
+.list-filters input[type=search] { min-width: 14rem; width: min(40rem, 100%); }
 .form-links { margin: .25rem 0 .75rem; display: flex; gap: 1rem; flex-wrap: wrap; }
 .action-section { border-left: 4px solid var(--accent, #2563eb); padding: .5rem 1rem; background: color-mix(in srgb, var(--accent, #2563eb) 6%, transparent); }
 .action-section footer { margin-top: .5rem; }
