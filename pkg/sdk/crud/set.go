@@ -144,7 +144,7 @@ func (e *Entity) Definition() metamodel.ObjectDefinition {
 	if e.FormState != nil {
 		d.FormState = formStateAction
 	}
-	d.Search = len(e.Search) > 0
+	d.Search = len(e.Search) > 0 || e.SearchRank != nil
 	for _, k := range e.Filters {
 		if e.Field(k) != nil {
 			d.Filters = append(d.Filters, k)

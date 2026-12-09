@@ -119,6 +119,8 @@
   "core.help.show": "显示帮助",
   "core.persona.hint": "以此身份工作：仅该身份的角色生效，菜单和权限随之调整",
   "core.persona.all": "所有角色",
+  "core.search.label": "搜索",
+  "core.search.placeholder": "搜索 …",
   "core.persona.label": "身份",
   "core.peek.show": "显示抬头数据",
   "core.peek.unavailable": "预览暂不可用。",
