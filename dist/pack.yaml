@@ -48,7 +48,7 @@ packages:
     # Begehungen, Recht, Sichten/Mieter-App. Erkannt am Plugin asset, solange erp-vuv mit
     # seinen drei Plugins nicht ebenso passt.
     plugins: [console, webserver, partner, tag, document, ai, script, ledger, profit-loss, bank,
-      contract, contract-billing, asset, dms, template, process, mail, ftss]
+      contract, contract-billing, asset, dms, template, process, mail, ftss, llm]
     detect: [asset]
     data:
       title: Testbestand „Abraham“ (erfundener Haushalt, Namen aus dem 1. Buch Mose)
